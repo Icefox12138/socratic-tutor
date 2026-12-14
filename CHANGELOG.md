@@ -191,10 +191,11 @@ dates, not commit dates.
   the 0.3 shapes (`@deepseek-ai/dsh-tools/src/entries.ts`, `src/contracts.ts`).
 - Verified by a source-level audit against DSH 0.3.0-rc.1's shipped `src/`, not yet
   by a runtime smoke test — that is the first step after installing this release.
-- Known at 0.3.0-rc.1: `Agent` no longer exposes `phase`, so `kb_search` stops
-  sending `turn`/`step` (audit-only fields; the sidecar keeps working), and the
-  React 19 client runtime plus the new `[data-slot-item]` list wrappers are
-  unverified — re-check the three cards on the first install.
+- Known at 0.3.0-rc.1: the React 19 client runtime and the new `[data-slot-item]`
+  list wrappers are unverified — re-check the three cards on the first install.
+  (`exec.agent.phase.turn/step` still reaches the sidecar: the running Agent is
+  `dsh-agent-loop`'s `ReactLoopAgent`, whose private `phase` carries both during a
+  step, so `kb_search` requests keep their audit fields.)
 
 ### 0.5.2 — 2026-11-24
 - **Word-card UI** in the embedded console (`conversation.composer.dock`, order

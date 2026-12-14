@@ -185,7 +185,7 @@ OCR 相关命令在 `rag-build\HANDOFF.md`，环境是 `rag-build\.venv-ocr`。
 11. **`agent.pre-step` 的 `Agent` 只有 `id`**（没有 `.session`），取会话 id 用 `agent.id`。
 12. **npm Trusted Publisher 的文件名必须逐字一致**，且新配置 **2 天内**必须首次发布成功，否则失效重配。
 13. **不要用 silver 文本层当最终金标**（K6 已换 Perseus）。
-14. **DSH 0.3.0-rc.1 的两处差异**：`Agent` 不再有 `phase`（插件的 `turn`/`step` 审计参数会静默消失）；`MessageSourceMap` 只剩 `user/model/tool/system-prompt`，persona 注入的 `runtime-context` 属未知 kind（运行时不报错，计划改 `{kind:'user'}`）。
+14. **DSH 0.3.0-rc.1 的差异**：`MessageSourceMap` 只剩 `user/model/tool/system-prompt`，persona 注入的 `runtime-context` 属未知 kind（运行时不报错，计划改 `{kind:'user'}`）。另一条**要小心**：`Agent` 的接口类型里没有 `phase`，但运行时的 `ReactLoopAgent.phase` 仍在（`turn`/`step` 实测正常到达 sidecar）——别只 grep `dsh-agent` 就断定它没了。
 
 ## 11. 新会话建议
 
