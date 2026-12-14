@@ -171,13 +171,20 @@ entry.senses_total / senses_truncated / next_sense_offset
     （`e7_parse.py` 新建库时写入，`e7_enrich.py` 给老库回填）。**没有该表也能用**：
     `gloss` 由 chunk 文本启发式截取、`level` 由义项号猜，`gloss_source` 标为 `chunk`；
   - 语法书条目 `senses` 恒为 `[]`，`gloss` = 节标题（`gloss_source: "title"`）；
+- **重复词条折叠**：同一 `source` 下 headword 与正文（所有 sense 文本拼接后归一）
+  完全相同的条目视为重复，只保留先出现的一个（homonym 最小），其余计数在响应的
+  `duplicates_hidden` 里；正文不同的同名条目（真同形词，如 `in` 介词 / `in-` 前缀）
+  照常全部返回。Perseus 拉丁 TEI 把 L&S/1879 收了**两份**（`lat.ls.perseus-eng1` 与
+  `eng2` 有 51,564/51,596 个词条键相同），老库因此整部词典重复一遍；数据侧
+  `e7_parse.py` 已按词条键 + 内容去重，这里的折叠是给存量库的兜底。
 - `entry_offset` / `entry_limit`：按**字符**分页长词条正文（λόγος 约 24 KB，**旧字段，
   保留兼容**）；条目额外返回 `definition_offset` / `definition_total` /
   `definition_truncated` / `next_offset`，窗口到达结尾时 `truncated=false`；
 - 返回：`{query, area, lang, available, streams, entries:[{headword, lemma, pos,
   homonym, entry_id, document_id, gloss, gloss_source, senses, senses_total,
   senses_truncated, next_sense_offset, definition, definition_offset,
-  definition_total, definition_truncated, next_offset, locator, citation}], reason}`；
+  definition_total, definition_truncated, next_offset, locator, citation}],
+  duplicates_hidden, reason}`；
 - 降级：没有 `lexicon.db` → `reason:"no_lexicon"`；查不到 → `"not_found"`；
 - **不做向量检索**：词条本身就是答案；`citation.tier` 为 A，`role` 为 `cite`。
 - 契约的设计依据与实测见 `review/D6-LEXICON-CONTRACT.md`。

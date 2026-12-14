@@ -35,7 +35,11 @@ dates, not commit dates.
   words before the first example) and nesting; without it the endpoint still
   answers, with a heuristic gloss marked `gloss_source:"chunk"` and levels guessed
   from the sense labels. `definition` and its character window are unchanged, so
-  older clients keep working. 8 new tests (405 total); contract:
+  older clients keep working. **Duplicate entries are collapsed**: the same
+  `source` answering a headword whose entry body is byte-identical returns one
+  entry and counts the rest in `duplicates_hidden` (real homonyms such as `in`
+  the preposition and `in-` the prefix are untouched). 11 new tests (408
+  total); contract:
   `docs/SIDECAR-CONTRACT.md` §4d, design notes: `review/D6-LEXICON-CONTRACT.md`.
 - Data (rag-build, not packaged): the lexicon database is **rebuilt** from the
   Perseus TEI with the tail bug fixed — M1's `sense_text()` dropped every child
@@ -45,11 +49,15 @@ dates, not commit dates.
   `e7_parse.py` now writes `sense_meta` (`level` + `gloss`) and the whole text;
   `e7_enrich.py` backfills an existing database in place (aligning chunk ids by
   replaying the old filter, verifying `section` and the legacy text, then
-  rewriting `chunks.text` / `chunks_fts`). Rebuilt database: 391,382 dictionary
-  chunks (+6,475 senses that were previously empty under the old extraction and
-  +3,515 entries that previously had no body at all), 365,840 with a nesting
-  level, 385,587 with a gloss, grammar unchanged (Smyth §3048 + A&G §640).
-  Old database kept as `lexicon.db.bak-20261214-v22pre`.
+  rewriting `chunks.text` / `chunks_fts`). The Perseus Latin TEI ships the **same
+  edition twice** (`lat.ls.perseus-eng1` and `eng2` share 51,564 of 51,596 entry
+  keys), so the old build carried the whole Latin dictionary twice; `e7_parse.py`
+  now dedupes by entry key and by content (51,579 duplicate entries skipped).
+  Rebuilt database: **283,115** dictionary chunks (was 391,382), `ls` entries
+  103,241 → 51,662, no identical-text duplicates left, 264,198 senses with a
+  nesting level, 277,761 with a gloss, grammar unchanged (Smyth §3048 + A&G
+  §640), 345 MB → 248 MB. Previous databases kept as
+  `lexicon.db.bak-20261214-v22pre` / `-v22b`.
 - **Lesson vocabulary** resolves to the entry's `gloss` line instead of a
   400-character slice of the body (`curriculum._resolve_vocab`).
 - **File log**: `--log-file PATH` (or `SOCRATIC_LOG_FILE`) adds one rotating

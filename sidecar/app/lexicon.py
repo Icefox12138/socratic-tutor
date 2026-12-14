@@ -17,6 +17,7 @@ The database is optional: a deployment without `lexicon.db` answers
 `reason: "no_lexicon"` and the caller degrades, exactly like a missing public
 catalogue. Nothing here writes.
 """
+import hashlib
 import json
 import os
 import re
@@ -399,8 +400,14 @@ def _senses(con, db, rows, sense_offset=0, sense_limit=8, sense_chars=SENSE_CHAR
 
 def _row_entry(con, db, row, area, entry_offset=0, entry_limit=None,
                sense_offset=0, sense_limit=8, sense_chars=SENSE_CHARS,
-               examples=False, examples_per_sense=2):
-    """Attach the entry body (sense chunks) and the policy citation to one headword."""
+               examples=False, examples_per_sense=2, seen=None):
+    """Attach the entry body (sense chunks) and the policy citation to one headword.
+
+    `seen` collapses byte-identical entries from the same source and returns
+    None for a repeat: a database built from two copies of the same edition
+    (the Perseus Latin TEI ships L&S/1879 twice) would otherwise answer every
+    word twice, with only the homonym number to tell the copies apart.
+    """
     raw_entry = _row_get(row, "entry_id")
     source = _row_get(row, "source_id")
     if not source and isinstance(raw_entry, str) and ":" in str(raw_entry):
@@ -455,6 +462,12 @@ def _row_entry(con, db, row, area, entry_offset=0, entry_limit=None,
     entry["next_sense_offset"] = next_sense
     entry["locator"] = loc
     entry["citation"] = _cite(entry, doc)
+    if seen is not None and text:
+        signature = (entry["source"], entry["headword"],
+                     hashlib.sha1(_norm_space(text).encode("utf-8")).hexdigest())
+        if signature in seen:
+            return None
+        seen.add(signature)
     return entry
 
 
@@ -580,7 +593,7 @@ def lookup(form, lang=None, area="dict", view="student", limit=10, path=None,
     db = path or config.LEXICON_DB
     out = {"query": form, "area": area, "lang": lang, "available": available(db),
            "streams": list(citation_policy.streams_for(AREA_KIND[area])),
-           "entries": [], "reason": None}
+           "entries": [], "duplicates_hidden": 0, "reason": None}
     if not out["available"]:
         out["reason"] = "no_lexicon"
         return out
@@ -600,10 +613,16 @@ def lookup(form, lang=None, area="dict", view="student", limit=10, path=None,
         cap = max(1, min(int(limit), 50))
         fetch_limit = 50 if doc_filter else cap
         rows = _headword_rows(con, db_path, keys, lang, fetch_limit)
+        # Pinned document filters (`ag=212`) must be able to fall through to
+        # their own document even when an earlier document's text coincides.
+        seen = None if doc_filter else set()
         for row in rows:
             entry = _row_entry(con, db_path, row, area, entry_offset, entry_limit,
                                sense_offset, sense_limit, sense_chars,
-                               examples, examples_per_sense)
+                               examples, examples_per_sense, seen)
+            if entry is None:            # a byte-identical copy of an earlier entry
+                out["duplicates_hidden"] += 1
+                continue
             if doc_filter and entry.get("document_id") != doc_filter:
                 continue
             out["entries"].append(entry)

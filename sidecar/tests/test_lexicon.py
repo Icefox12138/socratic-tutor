@@ -95,6 +95,39 @@ def _dict_fixture(path, with_meta=True, with_examples=True):
     con.close()
 
 
+def _dup_fixture(path):
+    """The Perseus Latin TEI ships L&S/1879 twice: same word, same text, twice."""
+    schema.ensure_v2(path)
+    con = sqlite3.connect(path)
+    if "entry_id" not in {r[1] for r in con.execute("PRAGMA table_info(chunks)")}:
+        con.execute("ALTER TABLE chunks ADD COLUMN entry_id INTEGER")
+    con.execute("INSERT INTO sources(source_id, adapter, license)"
+                " VALUES('ls','lexicon','CC BY-SA')")
+    con.execute("INSERT INTO documents(document_id, source_id, title, kind)"
+                " VALUES('ls','ls','A Latin Dictionary','dictionary')")
+    entries = [
+        # (chunk id, headword, homonym, text)
+        (20, "arma", 0, "arms, weapons. Liv. 45, 39."),
+        (21, "arma", 1, "arms, weapons. Liv. 45, 39."),     # byte-identical copy
+        (22, "in", 0, "in, within, among (prep. with abl.)."),
+        (23, "in", 1, "in-, un- (inseparable negative prefix)."),
+    ]
+    for chunk_id, headword, homonym, text in entries:
+        con.execute(
+            "INSERT INTO chunks(id, document_id, ordinal, section, text, stream,"
+            " locator_json, entry_id) VALUES(?,?,?,?,?,'definition',?,?)",
+            (chunk_id, "ls", chunk_id, "I", text,
+             json.dumps({"scheme": "dict", "headword": headword,
+                         "homonym": homonym or None, "sense": "I",
+                         "lang": "lat"}, ensure_ascii=False),
+             chunk_id))
+        con.execute("INSERT INTO lexicon_headwords(lang, headword, lemma, pos,"
+                    " homonym, entry_id, source_id) VALUES('latin',?,?,?,?,?,?)",
+                    (headword, headword, "", homonym, chunk_id, "ls"))
+    con.commit()
+    con.close()
+
+
 class TestLexiconLookup(unittest.TestCase):
     def setUp(self):
         self.old = config.LEXICON_DB
@@ -398,6 +431,49 @@ class TestLexiconSenses(unittest.TestCase):
         ]
         for glosses, expected in cases:
             self.assertEqual(lexicon._entry_gloss(glosses), expected, glosses)
+
+
+class TestLexiconDuplicates(unittest.TestCase):
+    """Two copies of one edition (the Perseus L&S TEI) must read as one entry."""
+
+    def setUp(self):
+        self.old = config.LEXICON_DB
+        self.addCleanup(self._restore)
+
+    def _restore(self):
+        config.LEXICON_DB = self.old
+        lexicon.reset()
+
+    def test_byte_identical_entries_are_collapsed(self):
+        with TemporaryDirectory() as d:
+            path = os.path.join(d, "lex.db")
+            _dup_fixture(path)
+            out = lexicon.lookup("arma", lang="latin", path=path, limit=10)
+        self.assertEqual(len(out["entries"]), 1)
+        self.assertEqual(out["entries"][0]["homonym"], 0)
+        self.assertEqual(out["duplicates_hidden"], 1)
+
+    def test_real_homonyms_survive(self):
+        """`in` prep. and `in-` prefix share a headword but not their text."""
+        with TemporaryDirectory() as d:
+            path = os.path.join(d, "lex.db")
+            _dup_fixture(path)
+            out = lexicon.lookup("in", lang="latin", path=path, limit=10)
+        self.assertEqual(len(out["entries"]), 2)
+        self.assertEqual(out["duplicates_hidden"], 0)
+        bodies = {entry["definition"] for entry in out["entries"]}
+        self.assertEqual(len(bodies), 2)
+
+    def test_the_endpoint_reports_what_it_hid(self):
+        from fastapi import HTTPException  # noqa: F401
+        from app import main
+        with TemporaryDirectory() as d:
+            config.LEXICON_DB = os.path.join(d, "lex.db")
+            _dup_fixture(config.LEXICON_DB)
+            out = main.v1_lexicon(q="arma", lang="latin", area="dict",
+                                  view="student", limit=10)
+        self.assertEqual(len(out["entries"]), 1)
+        self.assertEqual(out["duplicates_hidden"], 1)
 
 
 class TestLexiconEndpoint(unittest.TestCase):
