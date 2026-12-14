@@ -42,7 +42,14 @@ dates, not commit dates.
   accepted it; lesson packs may now carry `questions[].expected` (string), and
   the evaluator's expected-check runs before the rubric with the same folding.
   `sidecar/app/rubric.py` owns the point/ask counting for both checks.
-- 424 tests.
+- **Lesson and review sessions survive a sidecar restart.** `state_store._replay`
+  rebuilt every session with `init()` defaults, so a session created with
+  `learn=True` replayed `diagnosed` into PLAN and then raised on the recorded
+  `learn_done`: every `/v1/state/*` read answered 500 after the process was
+  restarted (found by the dogfood round, which resumed such a session). Replay
+  now restores the init snapshot's `learn`, `review` (phase) and `lesson`.
+  2 tests.
+- 426 tests.
 
 ### 0.3.4 — 2026-12-14
 - **Word cards are readable (schema v2.2)**: a dictionary entry now carries

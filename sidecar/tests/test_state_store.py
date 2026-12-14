@@ -48,6 +48,35 @@ class TestStateStore(unittest.TestCase):
             self.assertIsNone(state_store.get_session("nope", path=p))
             self.assertIsNone(state_store.replay("nope", path=p))
 
+    def test_replay_restores_a_learn_session(self):
+        """A lesson session replayed after a restart must not die on learn_done."""
+        with TemporaryDirectory() as d:
+            p = os.path.join(d, "state.db")
+            s = state_machine.init("s-learn", goal="g", concept="c",
+                                   learn=True, lesson="demo-1")
+            state_store.create_session("s-learn", goal="g", concept="c",
+                                       state=s, path=p)
+            for ev in ("confirm_goal", "diagnosed", "learn_done"):
+                state_machine.step(s, ev)
+                state_store.append_event("s-learn", ev, {"event": ev}, s, path=p)
+            loaded, n = state_store.load_state("s-learn", path=p)
+            self.assertEqual(n, 3)
+            self.assertEqual(loaded.phase, "PLAN")
+            self.assertTrue(loaded.learned)
+            self.assertEqual(loaded.lesson, "demo-1")
+
+    def test_replay_restores_a_review_session(self):
+        with TemporaryDirectory() as d:
+            p = os.path.join(d, "state.db")
+            s = state_machine.init("s-review", goal="g", review=True)
+            state_store.create_session("s-review", goal="g", state=s, path=p)
+            state_machine.step(s, "review_done")
+            state_store.append_event("s-review", "review_done",
+                                     {"event": "review_done"}, s, path=p)
+            loaded, n = state_store.load_state("s-review", path=p)
+            self.assertEqual(n, 1)
+            self.assertEqual(loaded.phase, "DIAGNOSE")
+
 
 if __name__ == "__main__":
     unittest.main()

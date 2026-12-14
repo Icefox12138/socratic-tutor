@@ -104,10 +104,19 @@ def _replay(session_id, path=None):
     row = get_session(session_id, path)
     if not row:
         return None, 0
+    rows = events(session_id, path)
+    # The init snapshot carries the flags the session was created with. Without
+    # them a lesson session (learn=True) replays `diagnosed` into PLAN and then
+    # dies on the recorded `learn_done`; a review session replays from ALIGN.
+    snapshot = next((ev.get("state_after") or {} for ev in rows
+                     if ev["kind"] == "init"), {})
     s = state_machine.init(session_id, goal=row.get("goal") or "",
-                           concept=row.get("concept") or "", lang=row.get("lang") or "zh")
+                           concept=row.get("concept") or "", lang=row.get("lang") or "zh",
+                           review=(snapshot.get("phase") == "REVIEW"),
+                           learn=bool(snapshot.get("learn")),
+                           lesson=snapshot.get("lesson") or "")
     n = 0
-    for ev in events(session_id, path):
+    for ev in rows:
         if ev["kind"] != "step":
             continue
         p = ev["payload"]
