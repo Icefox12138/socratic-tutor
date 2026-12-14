@@ -29,18 +29,18 @@
   ],
   "questions": [
     {
-      "q": "第 1 行的主动词是哪个词？它的人称与数如何体现主语？",
-      "rubric": "cano；第一人称单数，主语由词尾表达",
+      "q": "第 1 行的主动词是哪个词？它是什么人称、什么数？主语由词的哪一部分表达？",
+      "rubric": "cano；第一人称单数；主语由词尾表达",
       "answer_loc": {"source": "steadman", "book": "ap-vergil-usa__collegevergil.2e.20may25-1", "page": 18}
     },
     {
-      "q": "第 2–3 行中 fātō profugus 的 fātō 是什么格？说明它与哪个词搭配。",
+      "q": "第 2–3 行中 fātō profugus 的 fātō 是什么格？它在这里表示什么关系？与哪个词搭配？",
       "rubric": "夺格；表原因；与 profugus 搭配",
       "answer_loc": {"source": "steadman", "book": "ap-vergil-usa__collegevergil.2e.20may25-1", "page": 18}
     },
     {
-      "q": "第 8–11 行是向缪斯提出的问题，请说出被追问的两个方面。",
-      "rubric": "哪一位神被冒犯（quō nūmine）/ 她为何动怒（quidve dolēns）",
+      "q": "第 8–11 行向缪斯提出了哪两个问题？分别是什么？",
+      "rubric": "哪位神被冒犯；为何动怒",
       "answer_loc": {"source": "steadman", "book": "ap-vergil-usa__collegevergil.2e.20may25-1", "page": 18}
     }
   ],

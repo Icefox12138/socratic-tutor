@@ -262,6 +262,17 @@ POST /v1/state/{session_id}/replay
 
 `step` 返回 `{state, action: {kind, phase, hint, instruction}, summary, allowed_events}`；`summary` 会被插件注入到下一轮上下文。
 
+**判定的两条硬规则（v0.3.5 起）**：
+
+- `answer` 的规则判定忽略变音符：`canō` / `cano`、`Ītaliam` / `Italiam`、`θεὰ` / `θεά`、
+  全角 `ｃａｎｏ` 都视为同一答案（NFKC + 去组合符 + casefold）。之前只做小写与去空白，
+  标音文本（Steadman 全篇标长音）的学生答对也会被判 0 命中。
+- `rubric` 是**评分点**列表（用 `,，;；|` 分隔），规则判定要求命中 ≥80% 才算 correct。
+  因此**问题问几件、rubric 给几个点**必须一致：`asked` 事件里若 rubric 的点数多于问题
+  的要求数（`？` 数 + 说明/指出/说出/… 等祈使词 + 分别/至少两…），响应会带
+  `warnings: [...]`，`action.instruction` 里也会提示"收窄 rubric 或把问题改成多项"。
+  `expected` 是单 token 题的快捷通道（先于 rubric 做忽略变音符的精确匹配）。
+
 `/v1/state/init` 的三个可选字段（v0.3.0 起）：`learn: true` 在 DIAGNOSE 之后插入
 LEARN 阶段（讲解 + worked example + 回讲）；`review: true` 从 REVIEW 阶段开场
 （宿主先取 `/v1/cards/due`）；`lesson` 指定课程包 `lesson_id`。两者默认 `false`，

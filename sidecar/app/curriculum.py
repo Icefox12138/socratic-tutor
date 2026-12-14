@@ -19,6 +19,7 @@ import os
 import re
 
 from . import config, lexicon
+from .rubric import warnings as rubric_warnings
 
 SCHEMA = 1
 LESSON_ID = re.compile(r"^[a-z0-9][a-z0-9._-]{0,63}$")
@@ -73,6 +74,16 @@ def validate(pack):
         for i, q in enumerate(questions):
             if not isinstance(q, dict) or not isinstance(q.get("q"), str) or not q["q"].strip():
                 errs.append("questions[%d].q must be a non-empty string" % i)
+                continue
+            # Optional exact answer for a one-token question ("本题只要 cano"):
+            # the evaluator's expected-check runs before the rubric and folds
+            # diacritics, so `canō` satisfies `expected: "cano"`.
+            if "expected" in q and not isinstance(q["expected"], str):
+                errs.append("questions[%d].expected must be a string" % i)
+            # A rubric that grades more than the question asks turns a correct
+            # answer into a partial/wrong one (evaluator needs 80% of points).
+            for problem in rubric_warnings(q["q"], q.get("rubric") or ""):
+                errs.append("questions[%d]: %s" % (i, problem))
     cards = pack.get("review_cards")
     if not isinstance(cards, list) or not cards:
         errs.append("review_cards must be a non-empty list")

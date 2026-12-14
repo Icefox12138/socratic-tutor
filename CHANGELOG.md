@@ -23,6 +23,27 @@ dates, not commit dates.
 
 ## sidecar
 
+### 0.3.5 — unreleased
+- **A correct answer is no longer graded wrong for its diacritics.** The rule
+  evaluator only lowercased and stripped whitespace, so a learner answering
+  `canō` to a rubric written `cano` scored 0/1 hits and was marked wrong (then
+  hinted and asked again). `evaluator._norm` now folds NFKC, combining marks
+  (macrons, breathings, final sigma) and case via `textutil.fold_diacritics`, so
+  `canō`/`cano`, `Ītaliam`/`Italiam`, `θεὰ`/`θεά` and full-width typing all
+  match. 6 new tests.
+- **Rubric scope is checked.** A rubric is a list of AND-points and the rule
+  needs 80% of them, so a question that asks one thing while grading three
+  guarantees a false negative. `POST /v1/state/step` with `event=asked` now
+  returns `warnings` (and appends to `action.instruction`) when the rubric has
+  more points than the question has asks; `curriculum.validate` rejects the same
+  mismatch in lesson packs and rejects `/` in a rubric (it is not a separator —
+  the whole point was compared as one literal string). 9 new tests.
+- **One-token questions can declare `expected`.** The state machine already
+  accepted it; lesson packs may now carry `questions[].expected` (string), and
+  the evaluator's expected-check runs before the rubric with the same folding.
+  `sidecar/app/rubric.py` owns the point/ask counting for both checks.
+- 424 tests.
+
 ### 0.3.4 — 2026-12-14
 - **Word cards are readable (schema v2.2)**: a dictionary entry now carries
   `senses[]` — one item per TEI `<sense>`, with the original sense label and its
@@ -228,6 +249,14 @@ dates, not commit dates.
   a dropped connection.
 
 ## dsh-socratic
+
+### 0.5.5 — unreleased
+- **`socratic_step` forwards `expected`.** The state machine and the sidecar
+  already accepted the field, but the tool schema did not declare it, so a tutor
+  that passed `{"expected": "cano"}` had it silently dropped — the state kept
+  `expected: ""` and the rubric-only grading decided the verdict. The tool now
+  declares `expected` (single-token answers) and forwards it; the `rubric`
+  description says to separate points with `；`. 1 new test.
 
 ### 0.5.4 — 2026-12-14
 - **The word card reads like a dictionary entry.** It now shows the entry's

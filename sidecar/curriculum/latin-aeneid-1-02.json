@@ -31,7 +31,7 @@
   "questions": [
     {
       "q": "第 12–14 行如何交代迦太基的地理位置？指出与之搭配的介词与格。",
-      "rubric": "contrā + 两个宾格（Ītaliam / Tiberīnaque ōstia）；与罗马隔海相对",
+      "rubric": "contrā + 两个宾格（Ītaliam 和 Tiberīnaque ōstia）；与罗马隔海相对",
       "answer_loc": {"source": "steadman", "book": "ap-vergil-usa__collegevergil.2e.20may25-1", "page": 20}
     },
     {
@@ -41,7 +41,7 @@
     },
     {
       "q": "第 19–22 行朱诺听说了什么？用一句话概括这个间接陈述的内容。",
-      "rubric": "将有特洛伊血脉的后代兴起，推翻推罗人的城堡（并成为远播威名的民族）",
+      "rubric": "特洛伊血脉的后代将兴起；推翻推罗人的城堡",
       "answer_loc": {"source": "steadman", "book": "ap-vergil-usa__collegevergil.2e.20may25-1", "page": 20}
     }
   ],

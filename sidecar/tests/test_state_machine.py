@@ -121,6 +121,24 @@ class TestStateMachine(unittest.TestCase):
         s = init("s5", goal="g", concept="c", lesson="demo-1")
         self.assertIn("课=demo-1", summary(s))
 
+    # ── rubric scope: a narrower question must not be graded by a broad rubric ─
+
+    def test_a_narrow_question_with_a_broad_rubric_warns(self):
+        for e in ("confirm_goal", "diagnosed", "plan_ready"):
+            step(self.s, e)
+        r = step(self.s, "asked", text="主动词是哪一个词？",
+                 rubric="cano；人称；主语")
+        self.assertEqual(r["state"]["phase"], "WAIT")
+        self.assertTrue(r.get("warnings"))
+        self.assertIn("收窄", r["action"]["instruction"])
+
+    def test_a_matched_question_carries_no_warning(self):
+        for e in ("confirm_goal", "diagnosed", "plan_ready"):
+            step(self.s, e)
+        r = step(self.s, "asked", text="是什么格？与哪个词搭配？",
+                 rubric="夺格；与 profugus 搭配")
+        self.assertNotIn("warnings", r)
+
 
 if __name__ == "__main__":
     unittest.main()

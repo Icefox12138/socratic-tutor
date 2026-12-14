@@ -92,3 +92,19 @@ test("baseUrl override is honoured", async () => {
   assert.ok(seen.some((u) => u.startsWith("http://example.test:9999/health")), seen.join(","));
   assert.ok(seen.some((u) => u.startsWith("http://example.test:9999/v1/search")), seen.join(","));
 });
+
+test("socratic_step forwards expected so one-token answers can be accepted", async () => {
+  const bodies = [];
+  globalThis.fetch = async (url, init) => {
+    if (String(url).endsWith("/v1/state/step")) bodies.push(JSON.parse(init.body));
+    return { ok: true, status: 200, text: async () => "{}", arrayBuffer: async () => new ArrayBuffer(1) };
+  };
+  const { byName } = harness("http://127.0.0.1:8765");
+  await byName.socratic_step.execute(
+    { event: "asked", text: "主动词是哪个词？", rubric: "cano", expected: "cano" }, {},
+  );
+  assert.equal(bodies.length, 1);
+  assert.equal(bodies[0].expected, "cano");
+  assert.equal(bodies[0].rubric, "cano");
+  assert.equal(bodies[0].text, "主动词是哪个词？");
+});

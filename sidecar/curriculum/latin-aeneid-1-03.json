@@ -29,8 +29,8 @@
   ],
   "questions": [
     {
-      "q": "第 23–28 行列出朱诺记着的旧事，请至少说出两件。",
-      "rubric": "帕里斯的裁判 / 被轻视的美貌（iniūria formae）/ 被憎恨的族系 / 被掠走的伽倪墨得斯",
+      "q": "第 23–28 行列出了朱诺记着的旧事。请举出其中两件：她记着哪一次裁判？她还记着哪个被掠走的少年？",
+      "rubric": "帕里斯的裁判；伽倪墨得斯",
       "answer_loc": {"source": "steadman", "book": "ap-vergil-usa__collegevergil.2e.20may25-1", "page": 22}
     },
     {
@@ -39,8 +39,8 @@
       "answer_loc": {"source": "steadman", "book": "ap-vergil-usa__collegevergil.2e.20may25-1", "page": 22}
     },
     {
-      "q": "第 32–33 行用什么方式交代他们此后的处境？",
-      "rubric": "被命运驱赶、多年绕行诸海（multōs per annōs errābant ... maria omnia circum）",
+      "q": "第 32–33 行用什么方式交代他们此后的处境？他们被什么驱赶、又绕行到哪里？",
+      "rubric": "被命运驱赶；绕行诸海",
       "answer_loc": {"source": "steadman", "book": "ap-vergil-usa__collegevergil.2e.20may25-1", "page": 22}
     }
   ],

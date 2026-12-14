@@ -11,8 +11,10 @@ the model that made it.
 """
 import json
 import re
+import unicodedata
 
-from . import llm
+from . import llm, textutil
+from . import rubric as rubriclib
 
 RESULT_SET = {"correct", "partial", "wrong"}
 _NUM = re.compile(r"-?\d+(?:\.\d+)?")
@@ -24,7 +26,16 @@ def _key():
 
 
 def _norm(s):
-    return re.sub(r"\s+", "", (s or "").lower())
+    """Fold what a learner's keyboard cannot be expected to reproduce.
+
+    A macronised edition (Steadman) makes `canō` the natural answer to a rubric
+    written `cano`; before this, `_norm` lowercased and removed whitespace only,
+    so every such answer scored 0 hits and was graded wrong. NFKC folds
+    full-width typing, `fold_diacritics` folds macrons/breathings and final
+    sigma, casefold folds case.
+    """
+    text = unicodedata.normalize("NFKC", str(s or ""))
+    return re.sub(r"\s+", "", textutil.fold_diacritics(text).casefold())
 
 
 def _num(s):
@@ -33,11 +44,8 @@ def _num(s):
 
 
 def _rubric_items(rubric):
-    if not rubric:
-        return []
-    if isinstance(rubric, list):
-        return [str(x).strip() for x in rubric if str(x).strip()]
-    return [x.strip() for x in re.split(r"[,，;；|]", str(rubric)) if x.strip()]
+    """The graded units of a rubric; `app.rubric` owns the separator contract."""
+    return rubriclib.points(rubric)
 
 
 def _ok(ev):

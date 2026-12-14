@@ -4,6 +4,8 @@ The LLM only writes wording; which phase comes next is computed here.
 """
 from dataclasses import asdict, dataclass, field
 
+from .rubric import warnings as rubric_warnings
+
 
 class InvalidTransition(ValueError):
     pass
@@ -119,7 +121,15 @@ def step(s: State, event: str, result: str | None = None,
         if expected:
             s.expected = expected
         s.phase = "WAIT"
-        return _emit(s, "wait", "等待学生回答；不要自问自答。")
+        out = _emit(s, "wait", "等待学生回答；不要自问自答。")
+        # A rubric that grades more than the question asks guarantees a false
+        # negative (the evaluator needs 80% of the points). Say so here instead
+        # of letting the learner be marked wrong for a correct answer.
+        scope = rubric_warnings(s.question, s.rubric)
+        if scope:
+            out["warnings"] = scope
+            out["action"]["instruction"] += "（" + "。".join(scope) + "）"
+        return out
 
     if event == "answer" and s.phase in ("WAIT", "HINT", "TRANSFER"):
         if result not in ("correct", "partial", "wrong"):

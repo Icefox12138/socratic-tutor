@@ -55,6 +55,35 @@ class TestEvaluator(unittest.TestCase):
             self.assertEqual(rows[0]["answer"], "4")
 
 
+class TestEvaluatorFolding(unittest.TestCase):
+    """A macronised edition must not turn a correct answer into a false negative."""
+
+    def test_macron_answer_matches_ascii_rubric(self):
+        ev = evaluator.evaluate("主动词是哪个词？", "canō", rubric="cano", use_llm=False)
+        self.assertEqual(ev["result"], "correct")
+
+    def test_ascii_answer_matches_macron_rubric(self):
+        ev = evaluator.evaluate("主动词是哪个词？", "cano", rubric="canō", use_llm=False)
+        self.assertEqual(ev["result"], "correct")
+
+    def test_expected_folds_diacritics(self):
+        ev = evaluator.evaluate("哪个词？", "Lacedaemōn", expected="Lacedaemon",
+                                use_llm=False)
+        self.assertEqual(ev["result"], "correct")
+
+    def test_greek_accents_fold(self):
+        ev = evaluator.evaluate("θεά 怎么写？", "θεὰ", rubric="θεά", use_llm=False)
+        self.assertEqual(ev["result"], "correct")
+
+    def test_full_width_answers_fold(self):
+        ev = evaluator.evaluate("哪个词？", "ｃａｎｏ", rubric="cano", use_llm=False)
+        self.assertEqual(ev["result"], "correct")
+
+    def test_a_different_word_stays_wrong(self):
+        ev = evaluator.evaluate("哪个词？", "amo", rubric="cano", use_llm=False)
+        self.assertEqual(ev["result"], "wrong")
+
+
 class TestCritic(unittest.TestCase):
     def test_leak(self):
         r = critic.check("答案是 2", hint_level=2)

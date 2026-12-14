@@ -89,6 +89,28 @@ class TestCurriculum(unittest.TestCase):
         for needle in ("schema", "unit", "passage.source", "page_end", "review_cards"):
             self.assertIn(needle, joined)
 
+    def test_validation_catches_a_rubric_that_grades_more_than_asked(self):
+        """A narrow question with a three-point rubric marks a correct answer wrong."""
+        pack = _pack(questions=[{"q": "主动词是哪一个词？",
+                                 "rubric": "cano；人称；主语"}])
+        errs = curriculum.validate(pack)
+        self.assertTrue(any("收窄" in e for e in errs), errs)
+
+    def test_validation_rejects_slash_in_a_rubric(self):
+        """`/` is not a separator: the whole point would be compared as one string."""
+        pack = _pack(questions=[{"q": "哪两件事？分别是什么？",
+                                 "rubric": "A / B"}])
+        errs = curriculum.validate(pack)
+        self.assertTrue(any("不是评分点分隔符" in e for e in errs), errs)
+
+    def test_validation_accepts_an_expected_answer(self):
+        ok = _pack(questions=[{"q": "主动词是哪个词？", "rubric": "cano",
+                               "expected": "cano"}])
+        self.assertEqual(curriculum.validate(ok), [])
+        bad = _pack(questions=[{"q": "主动词是哪个词？", "rubric": "cano",
+                                "expected": 1}])
+        self.assertTrue(any("expected" in e for e in curriculum.validate(bad)))
+
     def test_endpoints_serve_the_catalog_and_one_lesson(self):
         from fastapi import HTTPException
         from app import main
