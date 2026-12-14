@@ -17,6 +17,16 @@
       "author": "Icefox12138",
       "versions": [
         {
+          "version": "0.5.3",
+          "source": {
+            "type": "npm"
+          },
+          "engines": {
+            "dsh": ">=0.2.1-rc.2 <0.3.0-0 || >=0.2.2-rc.2 <0.3.0-0 || >=0.3.0-rc.1 <0.4.0-0"
+          },
+          "publishTimestamp": 1797216131
+        },
+        {
           "version": "0.5.2",
           "source": {
             "type": "npm"
@@ -130,6 +140,16 @@
       "author": "Icefox12138",
       "versions": [
         {
+          "version": "0.1.2",
+          "source": {
+            "type": "npm"
+          },
+          "engines": {
+            "dsh": ">=0.2.1-rc.2 <0.3.0-0 || >=0.2.2-rc.2 <0.3.0-0 || >=0.3.0-rc.1 <0.4.0-0"
+          },
+          "publishTimestamp": 1797216141
+        },
+        {
           "version": "0.1.1",
           "source": {
             "type": "npm"
@@ -162,6 +182,16 @@
       "homepage": "https://github.com/Icefox12138/socratic-tutor/tree/main/plugin-socratic-curriculum",
       "author": "Icefox12138",
       "versions": [
+        {
+          "version": "0.1.2",
+          "source": {
+            "type": "npm"
+          },
+          "engines": {
+            "dsh": ">=0.2.1-rc.2 <0.3.0-0 || >=0.2.2-rc.2 <0.3.0-0 || >=0.3.0-rc.1 <0.4.0-0"
+          },
+          "publishTimestamp": 1797216139
+        },
         {
           "version": "0.1.1",
           "source": {

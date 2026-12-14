@@ -182,7 +182,7 @@ dates, not commit dates.
 
 ## dsh-socratic
 
-### 0.5.3 — unreleased
+### 0.5.3 — 2026-12-14
 - **`engines.dsh` gains the audited 0.3 line**: `|| >=0.3.0-rc.1 <0.4.0-0`
   (0.2.x arms unchanged). 0.5.1/0.5.2 refused every 0.3.x, so on DSH 0.3.0-rc.1
   `dsh plugin add` failed before pnpm ran (`incompatible-version`) and a composed
@@ -289,7 +289,7 @@ dates, not commit dates.
 
 ## dsh-socratic-persona
 
-### 0.1.2 — unreleased
+### 0.1.2 — 2026-12-14
 - Same `engines.dsh` widening as the tools bundle (`|| >=0.3.0-rc.1 <0.4.0-0`).
 - Hook contract unchanged at 0.3.0-rc.1: `agent/pre-step` still answers
   `{kind:'reject'} | {kind:'enter', messages}`, `llm/stream` still takes
@@ -320,7 +320,7 @@ dates, not commit dates.
 
 ## dsh-socratic-curriculum
 
-### 0.1.2 — unreleased
+### 0.1.2 — 2026-12-14
 - Same `engines.dsh` widening as the tools bundle (`|| >=0.3.0-rc.1 <0.4.0-0`).
 - Tool registration and the `agent/pre-step` lesson injection are unchanged at
   DSH 0.3.0-rc.1.
