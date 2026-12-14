@@ -51,6 +51,27 @@ python -m uvicorn app.main:app --host 127.0.0.1 --port 8765 --timeout-keep-alive
 | `SOCRATIC_BGE_MODEL` | `models/bge-m3` | 嵌入模型 |
 | `SOCRATIC_RERANK_MODEL` | `models/bge-reranker-v2-m3` | 重排模型 |
 | `SOCRATIC_IMAGE_ONLY_LANGS` | `greek,grc` | 只回页图、不回文本的语言（见 §页图策略） |
+| `SOCRATIC_LOG_FILE` | 空 | 非空时把请求日志追加到该文件（见 §文件日志，等价于 `--log-file`） |
+| `SOCRATIC_LOG_LEVEL` | `info` | 文件日志级别（`debug`/`info`/`warning`/`error`） |
+| `SOCRATIC_LOG_MAX_BYTES` | `5242880` | 单个日志文件上限，超过后轮转 |
+| `SOCRATIC_LOG_BACKUPS` | `3` | 轮转保留的旧文件数 |
+
+### 文件日志
+
+uvicorn 默认只写 stdout/stderr；一旦被别的东西托管（DSH 的 `-Action sidecar`、systemd、Docker），
+进程没了日志也没了。给一个路径即可让 sidecar 同时写文件：
+
+```powershell
+socratic-sidecar --port 8765 --log-file D:\Guo-Code\classics\socratic-tutor\logs\sidecar.log
+# 等价：$env:SOCRATIC_LOG_FILE='...\sidecar.log'
+```
+
+- 只加一个 `RotatingFileHandler`（root + `uvicorn` + `uvicorn.access`；`uvicorn.error` 会冒泡到 `uvicorn`，不单独挂，避免每行写两次），**控制台输出不变**；
+- 默认 5 MiB × 3 份轮转，可用上面两个变量调整；
+- 目录不存在会自动创建；同一路径重复调用是幂等的，切换路径会换文件；
+- 内容形如 `2026-12-14 11:30:02,118 INFO     uvicorn.access: 127.0.0.1:52738 - "GET /v1/health HTTP/1.1" 200 OK`。
+
+实现：`app/logsetup.py`（测试 `tests/test_logsetup.py`）。
 
 ## 章回索引 / 页图浏览（P3-2）
 

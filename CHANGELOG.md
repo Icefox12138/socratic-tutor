@@ -23,6 +23,17 @@ dates, not commit dates.
 
 ## sidecar
 
+### 0.3.4 — unreleased
+- **File log**: `--log-file PATH` (or `SOCRATIC_LOG_FILE`) adds one rotating
+  handler to the root logger, to `uvicorn` (its `error` child propagates there)
+  and to `uvicorn.access`, so a deployment, a dogfood run or a supervisor that
+  owns the console still keeps the request log on disk. The console output is
+  unchanged.
+  Rotation defaults to 5 MiB × 3 (`SOCRATIC_LOG_MAX_BYTES`,
+  `SOCRATIC_LOG_BACKUPS`), the level comes from `--log-level` /
+  `SOCRATIC_LOG_LEVEL`, and a missing directory is created. Idempotent for the
+  same path; a new path switches files. `app/logsetup.py`, 6 tests.
+
 ### 0.3.3 — 2026-11-24
 - **Two grammars, one §-namespace**: A&G (Latin) and Smyth (Greek) both number
   their sections from §1, so a bare `§N` now returns each document's section as

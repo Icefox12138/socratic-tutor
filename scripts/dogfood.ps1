@@ -180,11 +180,14 @@ function Invoke-Sidecar {
   $env:SOCRATIC_BGE = '1'
   $env:SOCRATIC_BGE_MODEL = $BgeModel
   $env:SOCRATIC_CURRICULUM = $Curriculum
-  Write-Info "log: $log"
+  # The sidecar writes the file itself (`--log-file` / SOCRATIC_LOG_FILE), so the
+  # console stays readable and the file gets uvicorn's access lines too.
+  $env:SOCRATIC_LOG_FILE = $log
+  Write-Info "file log: $log"
   Write-Info 'Ctrl+C stops it.'
   Push-Location $SidecarDir
   try {
-    & $Python -m uvicorn app.main:app --port $Port --timeout-keep-alive 75 2>&1 | Tee-Object -FilePath $log
+    & $Python -m uvicorn app.main:app --port $Port --timeout-keep-alive 75
   } finally {
     Pop-Location
   }

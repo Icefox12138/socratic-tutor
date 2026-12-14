@@ -15,6 +15,10 @@ from . import (catalog, citation_policy, citations, classifier, config, critic,
                state_store, toc)
 from .compute import (BackendUnavailable, ComputeError, backend_status,
                       sandbox_status, compute)
+from . import logsetup
+
+# `--log-file` / SOCRATIC_LOG_FILE: one rotating handler for uvicorn and this app.
+logsetup.configure()
 
 app = FastAPI(title="socratic-sidecar", version=config.VERSION)
 app.add_middleware(

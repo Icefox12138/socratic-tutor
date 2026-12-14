@@ -29,6 +29,7 @@ _ENV_FLAGS = {
     "curriculum": "SOCRATIC_CURRICULUM",
     "cache": "SOCRATIC_CACHE",
     "state_db": "SOCRATIC_STATE_DB",
+    "log_file": "SOCRATIC_LOG_FILE",
 }
 _PATH_FLAGS = set(_ENV_FLAGS)
 
@@ -63,6 +64,12 @@ def build_parser():
                         help="page-image cache directory")
     parser.add_argument("--state-db", metavar="FILE",
                         help="SQLite file for learner state and the chapter index")
+    parser.add_argument("--log-file", metavar="FILE",
+                        help="append the request log to this file (rotating; "
+                             "same as SOCRATIC_LOG_FILE)")
+    parser.add_argument("--log-level", default=None,
+                        choices=("debug", "info", "warning", "error"),
+                        help="file log level (default: info)")
     parser.add_argument("--token", metavar="TOKEN",
                         help="shared token required by /v1/* (empty means no auth)")
     parser.add_argument("--bge", action=argparse.BooleanOptionalAction,
@@ -97,6 +104,8 @@ def configure_environment(args):
         os.environ["SOCRATIC_TOKEN"] = args.token
     if args.bge is not None:
         os.environ["SOCRATIC_BGE"] = "1" if args.bge else "0"
+    if args.log_level:
+        os.environ["SOCRATIC_LOG_LEVEL"] = args.log_level
 
 
 def main(argv=None):
