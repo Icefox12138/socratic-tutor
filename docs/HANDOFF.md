@@ -180,11 +180,12 @@ OCR 相关命令在 `rag-build\HANDOFF.md`，环境是 `rag-build\.venv-ocr`。
 6. **沙箱内 git 网络操作**：HTTPS 用 `-c http.sslBackend=openssl`；**SSH 推送要在沙箱外**（git 会 spawn `sh` 建管道，`workspace-write` 下必失败）。`origin` 现为 SSH。
 7. **工作区外只读不写**：`rag-build` 可读，写入需完全权限。
 8. ODL 需要 Java 17；BGE/reranker 与 OCR 抢显存。
-9. **`engines.dsh` 与预发布版本**：严格 semver 只承认"比较符带同一 `major.minor.patch` 预发布"的版本，`>=0.2.1-rc.2 <0.3.0-0` **不匹配** `0.2.2-rc.2`；DSH 用 `includePrerelease` 才放行。现用并集 `>=0.2.1-rc.2 <0.3.0-0 || >=0.2.2-rc.2 <0.3.0-0`。
+9. **`engines.dsh` 与预发布版本**：严格 semver 只承认"比较符带同一 `major.minor.patch` 预发布"的版本，`>=0.2.1-rc.2 <0.3.0-0` **不匹配** `0.2.2-rc.2`；DSH 用 `includePrerelease` 才放行。现用并集 `>=0.2.1-rc.2 <0.3.0-0 || >=0.2.2-rc.2 <0.3.0-0 || >=0.3.0-rc.1 <0.4.0-0`。**`<0.3.0-0` 会拒绝一切 0.3.x 预发布**（`0.3.0-rc.1 > 0.3.0-0`），所以每开一条新版本线都要显式加臂。
 10. **DSH 0.2.2 的冻结纪律**：`llm/stream` 的 options 深冻结（改写即抛）；`agent/pre-step` 的 decision 不要原地改，**返回新对象**（`{...res, messages:[注入, ...res.messages]}`）。
 11. **`agent.pre-step` 的 `Agent` 只有 `id`**（没有 `.session`），取会话 id 用 `agent.id`。
 12. **npm Trusted Publisher 的文件名必须逐字一致**，且新配置 **2 天内**必须首次发布成功，否则失效重配。
 13. **不要用 silver 文本层当最终金标**（K6 已换 Perseus）。
+14. **DSH 0.3.0-rc.1 的两处差异**：`Agent` 不再有 `phase`（插件的 `turn`/`step` 审计参数会静默消失）；`MessageSourceMap` 只剩 `user/model/tool/system-prompt`，persona 注入的 `runtime-context` 属未知 kind（运行时不报错，计划改 `{kind:'user'}`）。
 
 ## 11. 新会话建议
 

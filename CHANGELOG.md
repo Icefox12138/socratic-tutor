@@ -182,6 +182,20 @@ dates, not commit dates.
 
 ## dsh-socratic
 
+### 0.5.3 — unreleased
+- **`engines.dsh` gains the audited 0.3 line**: `|| >=0.3.0-rc.1 <0.4.0-0`
+  (0.2.x arms unchanged). 0.5.1/0.5.2 refused every 0.3.x, so on DSH 0.3.0-rc.1
+  `dsh plugin add` failed before pnpm ran (`incompatible-version`) and a composed
+  profile skipped the bundle. Nothing in the tool contract changed: `parameters`
+  stay raw JSON Schema, `output.render`, `exec.callId` and `exec.signal` are still
+  the 0.3 shapes (`@deepseek-ai/dsh-tools/src/entries.ts`, `src/contracts.ts`).
+- Verified by a source-level audit against DSH 0.3.0-rc.1's shipped `src/`, not yet
+  by a runtime smoke test — that is the first step after installing this release.
+- Known at 0.3.0-rc.1: `Agent` no longer exposes `phase`, so `kb_search` stops
+  sending `turn`/`step` (audit-only fields; the sidecar keeps working), and the
+  React 19 client runtime plus the new `[data-slot-item]` list wrappers are
+  unverified — re-check the three cards on the first install.
+
 ### 0.5.2 — 2026-11-24
 - **Word-card UI** in the embedded console (`conversation.composer.dock`, order
   220): search a headword or a grammar section (`§419`) against `/v1/lexicon`,
@@ -275,6 +289,18 @@ dates, not commit dates.
 
 ## dsh-socratic-persona
 
+### 0.1.2 — unreleased
+- Same `engines.dsh` widening as the tools bundle (`|| >=0.3.0-rc.1 <0.4.0-0`).
+- Hook contract unchanged at 0.3.0-rc.1: `agent/pre-step` still answers
+  `{kind:'reject'} | {kind:'enter', messages}`, `llm/stream` still takes
+  `(options, next)`, and `ctx.systemPrompt.section({name, order, text})` still
+  accepts a numeric `order`.
+- Known: the per-step summary is injected as a user message whose
+  `source.kind` is `runtime-context`. 0.3's `MessageSourceMap` names only
+  `user` / `model` / `tool` / `system-prompt`, so consumers treat the source as an
+  unknown kind and fall through (no error). Planned: switch to `{kind:'user'}`
+  before the next behavioural release.
+
 ### 0.1.1 — 2026-11-12
 - The `agent/pre-step` handler no longer mutates the decision returned by
   `next()`; it returns `{ ...decision, messages: [injected, ...messages] }`.
@@ -293,6 +319,11 @@ dates, not commit dates.
 - 12 contract tests.
 
 ## dsh-socratic-curriculum
+
+### 0.1.2 — unreleased
+- Same `engines.dsh` widening as the tools bundle (`|| >=0.3.0-rc.1 <0.4.0-0`).
+- Tool registration and the `agent/pre-step` lesson injection are unchanged at
+  DSH 0.3.0-rc.1.
 
 ### 0.1.1 — 2026-11-24
 - `curriculum_start` passes the engine's card-import report through:
