@@ -47,6 +47,45 @@ window.__ModuleLoader__.load({
       return locator.split(' · ')[0].split(/\s+/)[0].trim();
     }
 
+    // Pure view-model for a lexicon entry. The card can only render its closed
+    // chip under the stub React used by tests, so the headline text is computed
+    // here and asserted directly. `gloss` is the new one-line readable
+    // definition (API v1.1); old sidecars only send the raw `definition`, which
+    // degrades to its first 80 characters.
+    function entryHeadline(entry) {
+      const e = entry || {};
+      const definition = typeof e.definition === 'string' ? e.definition : '';
+      const gloss = typeof e.gloss === 'string' && e.gloss.trim() ? e.gloss : null;
+      return {
+        headword: e.headword == null ? '' : String(e.headword),
+        pos: e.pos == null ? '' : String(e.pos),
+        homonym: e.homonym == null ? null : e.homonym,
+        gloss,
+        glossSource: e.gloss_source || null,
+        fallbackText: definition ? definition.slice(0, 80) : '',
+      };
+    }
+
+    // Sense rows: `n` is the printed number, `level` drives the 12px/level
+    // indent, `line` is what the row shows (gloss, else the first 120 chars of
+    // the sense text), `chars` is the full sense length for the "共 N 字" hint.
+    function senseLines(entry) {
+      const senses = (entry && Array.isArray(entry.senses)) ? entry.senses : [];
+      return senses.map((raw) => {
+        const s = raw || {};
+        const level = typeof s.level === 'number' ? s.level : null;
+        const text = typeof s.text === 'string' ? s.text : '';
+        const gloss = typeof s.gloss === 'string' && s.gloss.trim() ? s.gloss : '';
+        return {
+          n: s.n == null ? null : String(s.n),
+          level,
+          indent: Math.max(0, (level || 1) - 1) * 12,
+          line: gloss || text.slice(0, 120),
+          chars: typeof s.text_chars === 'number' ? s.text_chars : text.length,
+        };
+      });
+    }
+
     function useSocratic(sessionId, open) {
       const [state, setState] = React.useState(null);
       const [citations, setCitations] = React.useState([]);
@@ -442,14 +481,22 @@ window.__ModuleLoader__.load({
       const [reason, setReason] = React.useState('');
       const [entries, setEntries] = React.useState([]);
       const [expanding, setExpanding] = React.useState('');
+      // Expanded sense原文, keyed by "entry_id:index" (index = global sense offset).
+      const [senseText, setSenseText] = React.useState({});
       const base = (typeof localStorage !== 'undefined' && localStorage.getItem('socratic_sidecar'))
         || 'http://127.0.0.1:8765';
 
-      const lookup = async (q, target, offset) => {
+      // `extra` lets one call override the sense window (a single sense at 4000
+      // chars for "原文", or a later page for "更多义项").
+      const lookup = async (q, target, offset, extra) => {
         const qs = new URLSearchParams({
           q: String(q), area: target, view: 'student', limit: '5', entry_limit: '1200',
+          sense_offset: '0', sense_limit: '8', sense_chars: '320',
         });
         if (offset != null) qs.set('entry_offset', String(offset));
+        Object.keys(extra || {}).forEach((k) => {
+          if (extra[k] != null) qs.set(k, String(extra[k]));
+        });
         const res = await fetch(base + '/v1/lexicon?' + qs.toString(), { cache: 'no-store' });
         if (!res.ok) throw new Error('HTTP ' + res.status);
         return res.json();
@@ -466,6 +513,7 @@ window.__ModuleLoader__.load({
         setError('');
         setReason('');
         setEntries([]);
+        setSenseText({});
         try {
           const body = await lookup(text, target);
           setArea(target);
@@ -500,6 +548,79 @@ window.__ModuleLoader__.load({
                   next_offset: next.next_offset }
                 : e)));
           }
+        } catch (e) {
+          setError(String((e && e.message) || e));
+        }
+        setExpanding('');
+      };
+
+      // The refetch returns entries by headword, so match the entry_id before
+      // trusting entries[0] (homonyms make entries[0] ambiguous).
+      const pickEntry = (body, entry) => {
+        const list = (body && body.entries) || [];
+        return list.find((e) => String(e.entry_id) === String(entry.entry_id))
+          || list[0] || null;
+      };
+
+      // "原文": re-fetch exactly one sense with a 4000-char window and show it
+      // in place. The sense index is the global offset in the entry's sense
+      // list, so appending later pages keeps it valid.
+      const revealSense = async (entry, index) => {
+        const senseKey = String(entry.entry_id) + ':' + index;
+        if (senseText[senseKey]) {
+          setSenseText((map) => {
+            const next = { ...map };
+            delete next[senseKey];
+            return next;
+          });
+          return;
+        }
+        setExpanding('sense:' + senseKey);
+        setError('');
+        try {
+          const body = await lookup(entry.headword, area, null, {
+            sense_offset: index, sense_limit: 1, sense_chars: 4000,
+          });
+          const hit = pickEntry(body, entry);
+          const sense = hit && (hit.senses || [])[0];
+          if (sense && typeof sense.text === 'string') {
+            setSenseText((map) => ({ ...map, [senseKey]: {
+              text: sense.text,
+              chars: sense.text_chars || sense.text.length,
+              truncated: !!sense.truncated,
+            } }));
+          }
+        } catch (e) {
+          setError(String((e && e.message) || e));
+        }
+        setExpanding('');
+      };
+
+      // "更多义项": append the next sense page to this entry and keep the
+      // sidecar's own cursor/counters authoritative.
+      const moreSenses = async (entry) => {
+        const next = entry.next_sense_offset;
+        if (next == null) return;
+        const busyKey = 'senses:' + String(entry.entry_id);
+        setExpanding(busyKey);
+        setError('');
+        try {
+          const body = await lookup(entry.headword, area, null, { sense_offset: next });
+          const hit = pickEntry(body, entry);
+          const page = hit ? (hit.senses || []) : [];
+          setEntries((list) => list.map((e) => {
+            if (String(e.entry_id) !== String(entry.entry_id)) return e;
+            return {
+              ...e,
+              senses: (e.senses || []).concat(page),
+              next_sense_offset: hit && hit.next_sense_offset != null
+                ? hit.next_sense_offset : null,
+              senses_total: hit && hit.senses_total != null
+                ? hit.senses_total : e.senses_total,
+              senses_truncated: hit && hit.senses_truncated != null
+                ? hit.senses_truncated : e.senses_truncated,
+            };
+          }));
         } catch (e) {
           setError(String((e && e.message) || e));
         }
@@ -585,43 +706,111 @@ window.__ModuleLoader__.load({
           !error && !entries.length && reason && h('div', { style: { opacity: 0.75, marginTop: 6 } }, missing(reason)),
           entries.map((entry, i) => {
             const key = 'lex' + i + '-' + (entry.entry_id || entry.headword);
+            const headline = entryHeadline(entry);
+            const lines = senseLines(entry);
+            // New sidecar: a sense list exists. Old sidecar / grammar: fall
+            // back to the raw definition window and its "更多" paging.
+            const legacy = !lines.length;
             const total = entry.definition_total || 0;
             const shown = (entry.definition || '').length;
+            const moreKey = String(entry.entry_id) + ':' + entry.next_offset;
+            const sensesKey = 'senses:' + String(entry.entry_id);
+            const citation = entry.citation || null;
             return h('div', {
               key,
               style: { borderTop: '1px dashed rgba(127,127,127,.25)',
                 padding: '6px 0', marginTop: i ? 4 : 6 },
             },
               h('div', { style: { fontWeight: 700, fontSize: 14, wordBreak: 'break-all' } },
-                entry.headword,
-                entry.pos ? h('span', { style: { fontWeight: 400, opacity: 0.7,
-                  marginLeft: 6, fontSize: 11 } }, entry.pos) : null,
-                entry.homonym ? h('span', { style: { opacity: 0.6, marginLeft: 4,
-                  fontSize: 11 } }, '#' + entry.homonym) : null,
+                headline.headword,
+                headline.pos ? h('span', { style: { fontWeight: 400, opacity: 0.7,
+                  marginLeft: 6, fontSize: 11 } }, headline.pos) : null,
+                headline.homonym ? h('span', { style: { opacity: 0.6, marginLeft: 4,
+                  fontSize: 11 } }, '#' + headline.homonym) : null,
               ),
               entry.lemma && entry.lemma !== entry.headword
                 ? h('div', { style: { fontSize: 11, opacity: 0.75 } }, 'lemma: ' + entry.lemma)
                 : null,
-              h('div', { style: { whiteSpace: 'pre-wrap', lineHeight: 1.45, margin: '4px 0' } },
-                shown ? entry.definition : '（无释义文本）'),
+              // One readable line first: the new `gloss`, else the definition
+              // head. A heuristic gloss says so in its tooltip.
+              headline.gloss
+                ? h('div', {
+                  style: { fontSize: 13, lineHeight: 1.5, margin: '4px 0', fontWeight: 500 },
+                  title: headline.glossSource === 'chunk'
+                    ? '启发式释义（数据未富化）' : undefined,
+                }, headline.gloss)
+                : (!legacy && headline.fallbackText
+                  ? h('div', { style: { fontSize: 13, lineHeight: 1.5, margin: '4px 0' } },
+                    headline.fallbackText)
+                  : null),
+              legacy
+                ? h('div', { style: { whiteSpace: 'pre-wrap', lineHeight: 1.45, margin: '4px 0' } },
+                  shown ? entry.definition : '（无释义文本）')
+                : h('div', { style: { margin: '2px 0' } },
+                  lines.map((line, si) => {
+                    const senseKey = String(entry.entry_id) + ':' + si;
+                    const expanded = senseText[senseKey];
+                    const busySense = expanding === 'sense:' + senseKey;
+                    return h('div', { key: 'sense-' + si, style: { margin: '3px 0' } },
+                      h('div', {
+                        style: { display: 'flex', gap: 6, alignItems: 'baseline',
+                          marginLeft: line.indent },
+                      },
+                        line.n ? h('span', { style: { opacity: 0.6, fontSize: 11,
+                          minWidth: 18, fontFamily: 'ui-monospace, monospace' } }, line.n) : null,
+                        h('span', { style: { flex: 1, lineHeight: 1.45 } }, line.line),
+                        h('button', {
+                          style: Object.assign({}, ghost, { fontSize: 10, padding: '1px 5px' }),
+                          disabled: busySense,
+                          title: line.chars ? '义项原文，共 ' + line.chars + ' 字' : '义项原文',
+                          onClick: () => revealSense(entry, si),
+                        }, busySense ? '…' : (expanded ? '收起' : '原文')),
+                      ),
+                      expanded
+                        ? h('div', {
+                          style: { whiteSpace: 'pre-wrap', lineHeight: 1.45,
+                            margin: '2px 0 2px ' + (line.indent + 20) + 'px',
+                            fontSize: 12, opacity: 0.9 },
+                        },
+                          expanded.text,
+                          expanded.truncated
+                            ? h('span', { style: { opacity: 0.6 } },
+                              '（共 ' + expanded.chars + ' 字）')
+                            : null,
+                        )
+                        : null,
+                    );
+                  }),
+                  entry.next_sense_offset != null
+                    ? h('button', {
+                      style: ghost,
+                      disabled: expanding === sensesKey,
+                      onClick: () => moreSenses(entry),
+                    }, expanding === sensesKey ? '加载中…' : '更多义项')
+                    : null,
+                  entry.senses_total > lines.length
+                    ? h('span', { style: { opacity: 0.6, fontSize: 11, marginLeft: 8 } },
+                      '共 ' + entry.senses_total + ' 个义项')
+                    : null,
+                ),
               h('div', { style: { display: 'flex', gap: 8, alignItems: 'center',
                 flexWrap: 'wrap', fontSize: 11 } },
                 citeBadge(entry),
-                entry.citation && entry.citation.label
-                  ? h('span', { style: { opacity: 0.8 } }, entry.citation.label) : null,
-                entry.citation && entry.citation.url
-                  ? h('a', { style: link, href: entry.citation.url, target: '_blank',
+                citation && citation.label
+                  ? h('span', { style: { opacity: 0.8 } }, citation.label) : null,
+                citation && citation.url
+                  ? h('a', { style: link, href: citation.url, target: '_blank',
                     rel: 'noreferrer' }, '原文 ↗') : null,
-                entry.definition_truncated
+                legacy && entry.definition_truncated
                   ? h('button', {
                     style: ghost,
-                    disabled: expanding === String(entry.entry_id) + ':' + entry.next_offset,
+                    disabled: expanding === moreKey,
                     onClick: () => more(entry),
-                  }, expanding === String(entry.entry_id) + ':' + entry.next_offset
+                  }, expanding === moreKey
                     ? '加载中…'
                     : '更多 ' + shown + '/' + total)
                   : null,
-                total > shown
+                legacy && total > shown
                   ? h('span', { style: { opacity: 0.6 } }, '共 ' + total + ' 字符')
                   : null,
               ),
@@ -637,7 +826,7 @@ window.__ModuleLoader__.load({
     return {
       inject: ['slots'],
       // Shapes asserted by test/client.test.mjs (the bundle has no import graph).
-      __test: { lexiconQueryFor, openLexicon },
+      __test: { lexiconQueryFor, openLexicon, entryHeadline, senseLines },
       apply(ctx) {
         ctx.slots.inject('conversation.composer.dock', () => ctx.slots.register({
           name: 'conversation.composer.dock',

@@ -48,6 +48,53 @@ def _fixture(path):
     con.close()
 
 
+def _dict_fixture(path, with_meta=True, with_examples=True):
+    """One L&S-style entry: four sense chunks (I, I, A. 1., 2) plus metadata."""
+    schema.ensure_v2(path)
+    con = sqlite3.connect(path)
+    if "entry_id" not in {r[1] for r in con.execute("PRAGMA table_info(chunks)")}:
+        con.execute("ALTER TABLE chunks ADD COLUMN entry_id INTEGER")
+    con.execute("INSERT INTO sources(source_id, adapter, license) "
+                "VALUES('ls','lexicon','CC BY-SA')")
+    con.execute("INSERT INTO documents(document_id, source_id, title, kind,"
+                " canonical_url) VALUES('ls','ls','A Latin Dictionary',"
+                "'dictionary','https://www.perseus.tufts.edu/hopper/text?doc=ls')")
+    senses = [
+        {"id": 10, "n": "I", "level": 1,
+         "text": "gen. plur. armūm, Lucil. ap. Non. p. 495",
+         "gloss": "gen. plur. armūm, Lucil. ap. Non. p. 495"},
+        {"id": 11, "n": "I", "level": 1, "text": "Lit.", "gloss": "Lit."},
+        {"id": 12, "n": "A. 1.", "level": 1,
+         "text": "What is fitted to the body for its protection, defensive"
+                 " armor, Liv. 45, 39: induere arma, id. 30, 31.",
+         "gloss": "What is fitted to the body for its protection, defensive armor"},
+        {"id": 13, "n": "2", "level": 3,
+         "text": "Specifically, a shield: super arma ferebant, Verg. A. 10, 841.",
+         "gloss": "a shield"},
+    ]
+    examples = json.dumps([
+        {"q": "tot milia armorum", "t": None, "a": "Liv.", "r": "45, 39"},
+        {"q": "induere arma", "t": None, "a": "id.", "r": "30, 31"},
+    ], ensure_ascii=False)
+    for sense in senses:
+        con.execute(
+            "INSERT INTO chunks(id, document_id, ordinal, section, text, stream,"
+            " locator_json, entry_id) VALUES(?,?,?,?,?,'definition',?,10)",
+            (sense["id"], "ls", sense["id"], sense["n"], sense["text"],
+             json.dumps({"scheme": "dict", "headword": "arma", "homonym": None,
+                         "sense": sense["n"], "lang": "lat"},
+                        ensure_ascii=False)))
+        if with_meta:
+            con.execute("INSERT INTO sense_meta(chunk_id, level, gloss,"
+                        " examples_json) VALUES(?,?,?,?)",
+                        (sense["id"], sense["level"], sense["gloss"],
+                         examples if (with_examples and sense["id"] == 12) else None))
+    con.execute("INSERT INTO lexicon_headwords(lang, headword, lemma, pos, homonym,"
+                " entry_id, source_id) VALUES('latin','arma','arma','',0,10,'ls')")
+    con.commit()
+    con.close()
+
+
 class TestLexiconLookup(unittest.TestCase):
     def setUp(self):
         self.old = config.LEXICON_DB
@@ -242,6 +289,117 @@ class TestLexiconLookup(unittest.TestCase):
             self.assertIsNone(end["next_offset"])
 
 
+class TestLexiconSenses(unittest.TestCase):
+    """Schema v2.2: one TEI sense per chunk, served as a list plus one-liner."""
+
+    def setUp(self):
+        self.old = config.LEXICON_DB
+        self.addCleanup(self._restore)
+
+    def _restore(self):
+        config.LEXICON_DB = self.old
+        lexicon.reset()
+
+    @staticmethod
+    def _entry(path, **kwargs):
+        out = lexicon.lookup("arma", lang="latin", path=path, **kwargs)
+        assert len(out["entries"]) == 1, out
+        return out["entries"][0]
+
+    def test_sense_meta_gives_labels_levels_and_the_edition_gloss(self):
+        with TemporaryDirectory() as d:
+            path = os.path.join(d, "lex.db")
+            _dict_fixture(path)
+            entry = self._entry(path)
+        self.assertEqual(entry["senses_total"], 4)
+        self.assertEqual([s["n"] for s in entry["senses"]], ["I", "I", "A. 1.", "2"])
+        self.assertEqual([s["level"] for s in entry["senses"]], [1, 1, 1, 3])
+        self.assertEqual([s["gloss_source"] for s in entry["senses"]], ["tei"] * 4)
+        # the grammar note ("gen. plur.") and the bare marker ("Lit.") are not
+        # what a learner should read first
+        self.assertEqual(entry["gloss"],
+                         "What is fitted to the body for its protection,"
+                         " defensive armor")
+        self.assertEqual(entry["gloss_source"], "tei")
+        self.assertFalse(entry["senses_truncated"])
+        self.assertIsNone(entry["next_sense_offset"])
+
+    def test_without_sense_meta_the_gloss_is_a_marked_heuristic(self):
+        with TemporaryDirectory() as d:
+            path = os.path.join(d, "lex.db")
+            _dict_fixture(path, with_meta=False)
+            entry = self._entry(path)
+        self.assertEqual([s["gloss_source"] for s in entry["senses"]], ["chunk"] * 4)
+        # labels still yield a nesting guess: I → 1, A. 1. → 2, 2 → 3
+        self.assertEqual([s["level"] for s in entry["senses"]], [1, 1, 2, 3])
+        self.assertIn("What is fitted", entry["gloss"])
+        self.assertEqual(entry["gloss_source"], "chunk")
+
+    def test_senses_page_by_index_and_bodies_by_characters(self):
+        with TemporaryDirectory() as d:
+            path = os.path.join(d, "lex.db")
+            _dict_fixture(path)
+            page = self._entry(path, sense_offset=2, sense_limit=1, sense_chars=40)
+            tail = self._entry(path, sense_offset=3, sense_limit=5)
+            past = self._entry(path, sense_offset=99, sense_limit=5)
+        self.assertEqual([s["n"] for s in page["senses"]], ["A. 1."])
+        self.assertEqual(page["senses_total"], 4)
+        self.assertTrue(page["senses_truncated"])
+        self.assertEqual(page["next_sense_offset"], 3)
+        self.assertTrue(page["senses"][0]["truncated"])
+        self.assertEqual(len(page["senses"][0]["text"]), 40)
+        self.assertGreater(page["senses"][0]["text_chars"], 40)
+        self.assertEqual([s["n"] for s in tail["senses"]], ["2"])
+        self.assertFalse(tail["senses_truncated"])
+        self.assertIsNone(tail["next_sense_offset"])
+        self.assertEqual(past["senses"], [])
+        self.assertIsNone(past["next_sense_offset"])
+
+    def test_examples_are_opt_in(self):
+        with TemporaryDirectory() as d:
+            path = os.path.join(d, "lex.db")
+            _dict_fixture(path)
+            quiet = self._entry(path)
+            loud = self._entry(path, examples=True, examples_per_sense=1)
+        self.assertNotIn("examples", quiet["senses"][2])
+        example = loud["senses"][2]
+        self.assertEqual(len(example["examples"]), 1)
+        self.assertEqual(example["examples"][0]["a"], "Liv.")
+        self.assertEqual(example["examples_total"], 2)
+
+    def test_a_legacy_entry_without_entry_id_is_one_sense(self):
+        with TemporaryDirectory() as d:
+            path = os.path.join(d, "lex.db")
+            _fixture(path)          # no chunks.entry_id: one chunk per entry
+            entry = lexicon.lookup("λύω", lang="greek", path=path)["entries"][0]
+        self.assertEqual(entry["senses_total"], 1)
+        self.assertEqual(len(entry["senses"]), 1)
+        self.assertIn("to loose", entry["gloss"])
+        self.assertEqual(entry["senses"][0]["gloss_source"], "chunk")
+
+    def test_grammar_gloss_is_the_section_title(self):
+        with TemporaryDirectory() as d:
+            path = os.path.join(d, "lex.db")
+            _fixture(path)
+            entry = lexicon.lookup("§212", area="grammar", path=path)["entries"][0]
+        self.assertEqual(entry["senses"], [])
+        self.assertEqual(entry["gloss"], "Absolute ablative")
+        self.assertEqual(entry["gloss_source"], "title")
+
+    def test_the_entry_one_liner_skips_grammar_notes(self):
+        """`vir` opens with "In gen.:", `cano` with "imp. cante = …"."""
+        cases = [
+            ([("In gen.:", "tei"), ("a man, a husband", "tei")],
+             ("a man, a husband", "tei")),
+            ([("imp. cante = canite,", "tei"), ("to sing, celebrate", "tei")],
+             ("to sing, celebrate", "tei")),
+            ([("Lit.", "tei")], ("Lit.", "tei")),        # nothing better: keep it
+            ([], (None, "none")),
+        ]
+        for glosses, expected in cases:
+            self.assertEqual(lexicon._entry_gloss(glosses), expected, glosses)
+
+
 class TestLexiconEndpoint(unittest.TestCase):
     def setUp(self):
         self.old = config.LEXICON_DB
@@ -274,6 +432,20 @@ class TestLexiconEndpoint(unittest.TestCase):
         self.assertEqual(len(entry["definition"]), 5)
         self.assertTrue(entry["definition_truncated"])
         self.assertEqual(entry["next_offset"], 5)
+
+    def test_endpoint_serves_senses_and_the_one_liner(self):
+        from fastapi import HTTPException  # noqa: F401
+        from app import main
+        with TemporaryDirectory() as d:
+            config.LEXICON_DB = os.path.join(d, "lex.db")
+            _dict_fixture(config.LEXICON_DB)
+            out = main.v1_lexicon(q="arma", lang="latin", area="dict",
+                                  view="student", limit=10,
+                                  sense_limit=2, sense_chars=40)
+        entry = out["entries"][0]
+        self.assertEqual(len(entry["senses"]), 2)
+        self.assertEqual(entry["next_sense_offset"], 2)
+        self.assertIn("What is fitted", entry["gloss"])
 
     def test_endpoint_rejects_a_bad_area(self):
         from fastapi import HTTPException

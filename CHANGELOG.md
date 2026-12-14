@@ -24,6 +24,34 @@ dates, not commit dates.
 ## sidecar
 
 ### 0.3.4 — unreleased
+- **Word cards are readable (schema v2.2)**: a dictionary entry now carries
+  `senses[]` — one item per TEI `<sense>`, with the original sense label and its
+  nesting level — plus a one-line `gloss`, instead of only the sense chunks joined
+  into one string (an L&S `arma` entry was 4.8 KB of abbreviations, examples and
+  author references with no structure). New `sense_offset` / `sense_limit` page the
+  sense list, `sense_chars` windows each sense body, and `examples=true` adds the
+  entry's `<cit>` examples when the database has them. The optional
+  `sense_meta(chunk_id, level, gloss)` table supplies the edition's own gloss (the
+  words before the first example) and nesting; without it the endpoint still
+  answers, with a heuristic gloss marked `gloss_source:"chunk"` and levels guessed
+  from the sense labels. `definition` and its character window are unchanged, so
+  older clients keep working. 8 new tests (405 total); contract:
+  `docs/SIDECAR-CONTRACT.md` §4d, design notes: `review/D6-LEXICON-CONTRACT.md`.
+- Data (rag-build, not packaged): the lexicon database is **rebuilt** from the
+  Perseus TEI with the tail bug fixed — M1's `sense_text()` dropped every child
+  element's `tail`, so entry text lost its connecting words and punctuation
+  (`What is fitted defensive armor` instead of `What is fitted to the body for
+  its protection, defensive armor, …`) and the FTS index never held them.
+  `e7_parse.py` now writes `sense_meta` (`level` + `gloss`) and the whole text;
+  `e7_enrich.py` backfills an existing database in place (aligning chunk ids by
+  replaying the old filter, verifying `section` and the legacy text, then
+  rewriting `chunks.text` / `chunks_fts`). Rebuilt database: 391,382 dictionary
+  chunks (+6,475 senses that were previously empty under the old extraction and
+  +3,515 entries that previously had no body at all), 365,840 with a nesting
+  level, 385,587 with a gloss, grammar unchanged (Smyth §3048 + A&G §640).
+  Old database kept as `lexicon.db.bak-20261214-v22pre`.
+- **Lesson vocabulary** resolves to the entry's `gloss` line instead of a
+  400-character slice of the body (`curriculum._resolve_vocab`).
 - **File log**: `--log-file PATH` (or `SOCRATIC_LOG_FILE`) adds one rotating
   handler to the root logger, to `uvicorn` (its `error` child propagates there)
   and to `uvicorn.access`, so a deployment, a dogfood run or a supervisor that

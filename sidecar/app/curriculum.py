@@ -129,12 +129,16 @@ def _resolve_vocab(pack):
         try:
             lookup = lexicon.lookup(item["headword"],
                                     lang=item.get("lang"),
-                                    area="dict", limit=1)
+                                    area="dict", limit=1, entry_limit=600,
+                                    sense_limit=1, sense_chars=40)
             if lookup.get("entries"):
                 first = lookup["entries"][0]
+                # A lesson shows a word list, not an article: keep the entry's
+                # one-line gloss and a short head of the body, drop the senses.
                 entry = {"headword": first.get("headword"),
                          "lemma": first.get("lemma"),
                          "pos": first.get("pos"),
+                         "gloss": first.get("gloss"),
                          "definition": (first.get("definition") or "")[:400],
                          "citation": first.get("citation")}
         except Exception:                    # no lexicon, bad db: degrade to None

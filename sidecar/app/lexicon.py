@@ -1,15 +1,25 @@
-"""Dictionary / grammar lookup over `lexicon_headwords` (schema v2.1).
+"""Dictionary / grammar lookup over `lexicon_headwords` (schema v2.2).
 
 Two lookup shapes, both exact rather than vector:
 
-  * dictionary — form → lemma → headword row → the entry chunk (`stream=definition`);
+  * dictionary — form → lemma → headword row → the entry's sense chunks
+    (`stream=definition`, one chunk per TEI `<sense>`, grouped by `entry_id`);
   * grammar    — `§N` → the section chunk (`stream=paradigm` or `text`).
+
+An entry is served two ways: the legacy `definition` string (all sense chunks
+joined, paged by character window) and, since v2.2, a `senses` array plus a
+one-line `gloss`. The optional `sense_meta` table carries what the TEI original
+knows but the chunk text flattened — `level` (nesting) and `gloss` (the words
+in front of the first example). Without it the entry still comes back, with a
+best-effort gloss marked `gloss_source: "chunk"`.
 
 The database is optional: a deployment without `lexicon.db` answers
 `reason: "no_lexicon"` and the caller degrades, exactly like a missing public
 catalogue. Nothing here writes.
 """
+import json
 import os
+import re
 import sqlite3
 import threading
 
@@ -139,8 +149,9 @@ def _entry_rows(con, db, entry_id):
     whole entry can be read back; older databases have one chunk per entry and
     no such column, so fall back to the id lookup.
     """
-    base = ("SELECT c.text, c.locator_json, c.section, d.title, d.canonical_url,"
-            " d.source_id, d.document_id"
+    base = ("SELECT c.id AS chunk_id, c.ordinal AS chunk_ordinal, c.text,"
+            " c.locator_json, c.section, d.title, d.canonical_url, d.source_id,"
+            " d.document_id"
             " FROM chunks c LEFT JOIN documents d ON d.document_id = c.document_id")
     if "entry_id" in _schema(con, db)["chunk_cols"]:
         rows = con.execute(base + " WHERE c.entry_id = ? ORDER BY c.ordinal",
@@ -186,8 +197,210 @@ def _page_definition(full, entry_offset=0, entry_limit=None):
     }
 
 
-def _row_entry(con, db, row, area, entry_offset=0, entry_limit=None):
-    """Attach the entry body (a chunk) and the policy citation to one headword."""
+#: A citation marker ends a glossary head: "a piece, remnant, fragment Cic. Or. 46, 155".
+_CITE = re.compile(r"\b(?:[A-Z][a-z]{1,4}\.|id\.|ib\.|cf\.|sc\.|v\.|sq\.)\s")
+#: Grammar notes ("gen. plur. armūm", "dat. m.") are not a sense gloss.
+_GRAM_NOTE = re.compile(r"^(?:gen|dat|acc|abl|nom|voc|adj|adv|subst|plur|sing)\.", re.I)
+#: Usage markers that never stand as an entry's one-liner.
+_MARKERS = {"lit.", "trop.", "transf.", "plur.", "sing.", "fig.", "poet.",
+            "prop.", "meton.", "cf.", "syn.", "contr.", "fin.", "init.",
+            "med.", "loc."}
+#: Lead-in words that open a usage note ("In partic.", "Neutr.", "Of persons,").
+_LEAD_INS = {"in", "ex", "ad", "ab", "de", "per", "sub", "ob", "apud", "cf",
+             "v", "id", "ib", "neutr", "trop", "transf", "lit", "fig", "poet",
+             "pass", "act", "gen", "dat", "acc", "abl", "nom", "voc", "sing",
+             "plur", "partic", "part", "imp", "perf", "fut", "pres", "inf",
+             "dep", "sc", "fin", "init", "med", "loc"}
+#: Cap for the entry-level one-liner (a card line, not an entry).
+GLOSS_MAX = 240
+#: Default character window of one sense body.
+SENSE_CHARS = 320
+
+
+def _norm_space(text):
+    return " ".join(str(text or "").split())
+
+
+def _short_gloss(text, limit=160):
+    """Best-effort gloss from a flattened chunk (no `sense_meta` available).
+
+    An entry chunk reads "gloss, gloss — example, author ref, …"; cut before
+    the first citation marker, then at a word boundary. The API marks this
+    `gloss_source: "chunk"` so no caller mistakes it for the edition's own
+    definition.
+    """
+    body = _norm_space(text).lstrip("—–-·,;:. ")
+    if not body:
+        return None
+    match = _CITE.search(body)
+    if match and match.start() >= 3:
+        body = body[:match.start()]
+    body = body.strip(" ,;:.—–-")
+    if len(body) > limit:
+        cut = body.rfind(" ", 0, limit)
+        body = body[:cut if cut > limit // 3 else limit].strip(" ,;:.—–-")
+    return body if len(body) >= 3 else None
+
+
+def _guess_level(n):
+    """Sense nesting when `sense_meta.level` is missing: I → 1, A → 2, 1 → 3, a → 4."""
+    label = str(n or "").strip().strip("()").strip(".").strip()
+    if re.fullmatch(r"[IVXLC]+", label):
+        return 1
+    if re.fullmatch(r"[A-Z]", label):
+        return 2
+    if re.fullmatch(r"\d+", label):
+        return 3
+    if re.fullmatch(r"[a-z]", label):
+        return 4
+    if re.match(r"^[A-Z]\.\s*\d", label):
+        return 2
+    return 1
+
+
+def _as_int(value):
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return None
+
+
+def _int_or(value, default):
+    """Endpoint defaults are FastAPI `Query` objects on a direct call, not ints."""
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return default
+
+
+def _sense_meta(con, db, chunk_ids):
+    """`{chunk_id: row}` from the optional sense_meta table ({} when absent)."""
+    ids = [value for value in chunk_ids if value is not None]
+    if not ids or "sense_meta" not in _tables(con, db):
+        return {}
+    rows = con.execute(
+        "SELECT chunk_id, level, gloss, examples_json FROM sense_meta"
+        " WHERE chunk_id IN (%s)" % ",".join("?" * len(ids)), ids).fetchall()
+    return {row["chunk_id"]: row for row in rows}
+
+
+def _sense_gloss(row, meta):
+    """(gloss, source) for one sense: the edition's own words, else a cut."""
+    if meta is not None:
+        body = _norm_space(_row_get(meta, "gloss"))
+        if body:
+            return body, "tei"
+    body = _short_gloss(row["text"])
+    return (body, "chunk") if body else (None, "none")
+
+
+def _trim_gloss(body, limit=GLOSS_MAX):
+    """Cut a one-liner at the first author reference and at a word boundary."""
+    text = _norm_space(body)
+    match = _CITE.search(text)
+    if match and match.start() >= 3:
+        text = text[:match.start()]
+    text = text.strip(" ,;:—–-")
+    if len(text) > limit:
+        cut = text.rfind(" ", 0, limit)
+        text = text[:cut if cut > limit // 3 else limit].rstrip(" ,;:—–-")
+    return text
+
+
+def _entry_gloss(glosses):
+    """The first gloss that reads like a definition, for the card's first line.
+
+    A L&S entry often opens with a grammar note ("gen. plur. armūm, Pac. ap.
+    …", "imp. cante = canite") or a bare usage marker ("Lit.", "In gen.:");
+    those tell a learner nothing, so skip them and fall back to the first
+    non-empty gloss.
+    """
+    best = None
+    for body, source in glosses:
+        if not body:
+            continue
+        if best is None:
+            best = (body, source)
+        low = body.lower()
+        words = low.split()
+        if _GRAM_NOTE.match(low) or low.rstrip(".") in _MARKERS:
+            continue
+        # "imp." / "v." / "cf.": an abbreviated grammar note, not a definition
+        if words and re.fullmatch(r"[a-z]{1,5}\.", words[0]):
+            continue
+        # "In partic." / "Neutr." / "Of persons,": a lead-in, not a definition
+        head = re.split(r"[\s.,:;]+", low, 1)[0]
+        if head in _LEAD_INS and len(words) <= 4:
+            continue
+        # a short lead-in that ends in a colon ("In gen.:", "Special usages:")
+        if low.endswith(":") and len(words) <= 4:
+            continue
+        if len(words) < 2 or not re.search(r"[a-z]", low):
+            continue
+        return _trim_gloss(body) or body[:GLOSS_MAX], source
+    if not best:
+        return None, "none"
+    return _trim_gloss(best[0]) or best[0][:GLOSS_MAX], best[1]
+
+
+def _examples(raw):
+    """`examples_json` is a JSON array of `{q, t, a, r}`; a bad column degrades."""
+    if not raw:
+        return []
+    try:
+        items = json.loads(raw)
+    except (TypeError, ValueError):
+        return []
+    if not isinstance(items, list):
+        return []
+    return [item for item in items if isinstance(item, dict)]
+
+
+def _sense(row, meta, gloss, sense_chars, examples, examples_per_sense):
+    """One sense: label, nesting, gloss and a character window of its text."""
+    text = row["text"] or ""
+    total = len(text)
+    body = text[:sense_chars]
+    label = _row_get(row, "section") or None
+    level = _as_int(_row_get(meta, "level")) if meta is not None else None
+    out = {
+        "n": label,
+        "level": level if level is not None else _guess_level(label),
+        "gloss": gloss[0],
+        "gloss_source": gloss[1],
+        "text": body or None,
+        "text_chars": total,
+        "truncated": len(body) < total,
+    }
+    if examples and meta is not None:
+        items = _examples(_row_get(meta, "examples_json"))
+        out["examples"] = items[:examples_per_sense]
+        out["examples_total"] = len(items)
+    return out
+
+
+def _senses(con, db, rows, sense_offset=0, sense_limit=8, sense_chars=SENSE_CHARS,
+            examples=False, examples_per_sense=2):
+    """The entry as an ordered sense list plus the data behind its one-liner."""
+    metas = _sense_meta(con, db, [row["chunk_id"] for row in rows])
+    glosses = [_sense_gloss(row, metas.get(row["chunk_id"])) for row in rows]
+    total = len(rows)
+    start = max(0, min(_int_or(sense_offset, 0), total))
+    limit = max(1, min(_int_or(sense_limit, 8), 50))
+    cap = max(40, min(_int_or(sense_chars, SENSE_CHARS), 4000))
+    examples_per_sense = max(0, min(_int_or(examples_per_sense, 2), 12))
+    end = min(start + limit, total)
+    items = [_sense(rows[i], metas.get(rows[i]["chunk_id"]), glosses[i], cap,
+                    examples, examples_per_sense)
+             for i in range(start, end)]
+    truncated = end < total
+    return items, total, truncated, (end if truncated else None), glosses
+
+
+def _row_entry(con, db, row, area, entry_offset=0, entry_limit=None,
+               sense_offset=0, sense_limit=8, sense_chars=SENSE_CHARS,
+               examples=False, examples_per_sense=2):
+    """Attach the entry body (sense chunks) and the policy citation to one headword."""
     raw_entry = _row_get(row, "entry_id")
     source = _row_get(row, "source_id")
     if not source and isinstance(raw_entry, str) and ":" in str(raw_entry):
@@ -207,6 +420,7 @@ def _row_entry(con, db, row, area, entry_offset=0, entry_limit=None):
                "title": entry["lemma"]}
     doc = {}
     text = None
+    rows = []
     chunk_id = _entry_chunk_id(raw_entry)
     if chunk_id is not None and "chunks" in _tables(con, db):
         rows = _entry_rows(con, db, chunk_id)
@@ -222,6 +436,23 @@ def _row_entry(con, db, row, area, entry_offset=0, entry_limit=None):
             entry["document_id"] = _row_get(rows[0], "document_id")
     entry["source"] = source or _logical_source(area) or AREA_KIND[area]
     entry.update(_page_definition(text, entry_offset, entry_limit))
+    senses, senses_total, senses_truncated, next_sense, glosses = ([], 0, False, None, [])
+    if rows and area == "dict":
+        senses, senses_total, senses_truncated, next_sense, glosses = _senses(
+            con, db, rows, sense_offset, sense_limit, sense_chars,
+            examples, examples_per_sense)
+    if area == "grammar":
+        # A grammar section is one chunk, so the section title is its one-liner.
+        gloss = _norm_space(loc.get("title")) or None
+        gloss_source = "title" if gloss else "none"
+    else:
+        gloss, gloss_source = _entry_gloss(glosses)
+    entry["gloss"] = gloss
+    entry["gloss_source"] = gloss_source
+    entry["senses"] = senses
+    entry["senses_total"] = senses_total
+    entry["senses_truncated"] = senses_truncated
+    entry["next_sense_offset"] = next_sense
     entry["locator"] = loc
     entry["citation"] = _cite(entry, doc)
     return entry
@@ -326,7 +557,8 @@ def _section_query(form):
 
 
 def lookup(form, lang=None, area="dict", view="student", limit=10, path=None,
-           entry_offset=0, entry_limit=None):
+           entry_offset=0, entry_limit=None, sense_offset=0, sense_limit=8,
+           sense_chars=SENSE_CHARS, examples=False, examples_per_sense=2):
     """Headword rows for a surface form, with their entry body when present.
 
     `area` is "dict" or "grammar"; `form` is the headword for a dictionary and
@@ -337,6 +569,12 @@ def lookup(form, lang=None, area="dict", view="student", limit=10, path=None,
     `entry_offset` / `entry_limit` page the *entry body* (characters): a long
     LSJ entry (λόγος is ~24 KB) comes back as a window plus `next_offset`, so
     one tool result never has to carry the whole entry.
+
+    `sense_offset` / `sense_limit` page the *sense list* instead (one TEI
+    `<sense>` per chunk); `sense_chars` windows each sense body and
+    `examples=True` adds the entry's `<cit>` examples when the database has
+    them. Readers should prefer `senses` + `gloss`: the joined `definition`
+    loses the sense boundaries a learner needs.
     """
     area = "grammar" if area == "grammar" else "dict"
     db = path or config.LEXICON_DB
@@ -363,7 +601,9 @@ def lookup(form, lang=None, area="dict", view="student", limit=10, path=None,
         fetch_limit = 50 if doc_filter else cap
         rows = _headword_rows(con, db_path, keys, lang, fetch_limit)
         for row in rows:
-            entry = _row_entry(con, db_path, row, area, entry_offset, entry_limit)
+            entry = _row_entry(con, db_path, row, area, entry_offset, entry_limit,
+                               sense_offset, sense_limit, sense_chars,
+                               examples, examples_per_sense)
             if doc_filter and entry.get("document_id") != doc_filter:
                 continue
             out["entries"].append(entry)

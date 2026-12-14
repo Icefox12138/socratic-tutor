@@ -142,24 +142,45 @@ GET /v1/lemma?q=&view=&limit=&source=&lang=&book=&document_id=&section=
 `{coverage,lemmas,exact}`。两者都只返回 `visibility='tutor'` 的行；
 v2 的 student 视图按**文档 `kind`** 决定可见 stream（见 RAG-DB-SCHEMA-V2 §4）。
 
-## 4d. 词目查表（v2.1）
+## 4d. 词目查表（v2.1 索引 + v2.2 义项层）
 
 ```
 GET /v1/lexicon?q=&lang=&area=dict|grammar&view=&limit=&entry_offset=&entry_limit=
+                &sense_offset=&sense_limit=&sense_chars=&examples=&examples_per_sense=
 ```
 
 - `area=dict`：`q` 是词形 → 先归并到词元，再按 `lexicon_headwords` 精确查表；
 - `area=grammar`：`q` 是 `§212` / `212`；A&G（拉丁）与 Smyth（希腊）**共用 § 编号**，
   裸 `§N` 返回两本书各自的节（各带自己的 citation/URL），前缀 `ag=212` / `smyth=212` /
   `smythp=2297` 指定一本（`smythp=` 是 Perseus 锚，与 §N 同号时作为别名去重）；
-- `entry_offset` / `entry_limit`：按**字符**分页长词条正文（λόγος 约 24 KB）；条目额外返回
-  `definition_offset` / `definition_total` / `definition_truncated` / `next_offset`，
-  窗口到达结尾时 `truncated=false`；
+- **义项层（v2.2）**：词典库把 TEI 的每个 `<sense>` 存成一条 `chunks` 行
+  （`entry_id` 分组、`section` = 义项号）。端点把它们作为 `senses[]` 返回，并给一条
+  可读的 `gloss` 一行释义：
+
+```
+entry.gloss         一行释义（≤240 字符），gloss_source = tei|chunk|title|none
+entry.senses[]      {n, level, gloss, gloss_source, text, text_chars, truncated,
+                     examples?, examples_total?}
+entry.senses_total / senses_truncated / next_sense_offset
+```
+
+  - `sense_offset`（默认 0）/ `sense_limit`（默认 8，≤50）按**义项**分页；
+    `sense_chars`（默认 320）是每个义项 `text` 的字符窗口；
+    `examples=true` 才下发 `<cit>` 例句（每义项 ≤ `examples_per_sense`，默认 2）；
+  - 数据来源：可选的 `sense_meta(chunk_id, level, gloss, examples_json)` 表
+    （`e7_parse.py` 新建库时写入，`e7_enrich.py` 给老库回填）。**没有该表也能用**：
+    `gloss` 由 chunk 文本启发式截取、`level` 由义项号猜，`gloss_source` 标为 `chunk`；
+  - 语法书条目 `senses` 恒为 `[]`，`gloss` = 节标题（`gloss_source: "title"`）；
+- `entry_offset` / `entry_limit`：按**字符**分页长词条正文（λόγος 约 24 KB，**旧字段，
+  保留兼容**）；条目额外返回 `definition_offset` / `definition_total` /
+  `definition_truncated` / `next_offset`，窗口到达结尾时 `truncated=false`；
 - 返回：`{query, area, lang, available, streams, entries:[{headword, lemma, pos,
-  homonym, entry_id, document_id, definition, definition_offset, definition_total,
-  definition_truncated, next_offset, locator, citation}], reason}`；
+  homonym, entry_id, document_id, gloss, gloss_source, senses, senses_total,
+  senses_truncated, next_sense_offset, definition, definition_offset,
+  definition_total, definition_truncated, next_offset, locator, citation}], reason}`；
 - 降级：没有 `lexicon.db` → `reason:"no_lexicon"`；查不到 → `"not_found"`；
 - **不做向量检索**：词条本身就是答案；`citation.tier` 为 A，`role` 为 `cite`。
+- 契约的设计依据与实测见 `review/D6-LEXICON-CONTRACT.md`。
 
 ## 4e. 课程（框架化，schema v1）
 

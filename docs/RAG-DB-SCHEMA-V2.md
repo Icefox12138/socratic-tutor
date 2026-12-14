@@ -109,11 +109,23 @@ CREATE TABLE lexicon_headwords (
   PRIMARY KEY (lang, headword, pos, homonym)
 );
 CREATE INDEX idx_lex_lemma ON lexicon_headwords(lang, lemma);
+
+-- v2.2：每个 sense chunk 的嵌套层级与释义首段（可选的富化表；缺表时
+-- sidecar 用启发式降级）。gloss = 该 sense 第一个 <cit> 例句之前的文字；
+-- level = TEI sense/@level（1 = 顶层义项）。examples_json 预留给例句。
+CREATE TABLE sense_meta (
+  chunk_id      INTEGER PRIMARY KEY,   -- = chunks.id
+  level         INTEGER,
+  gloss         TEXT,
+  examples_json TEXT
+);
 ```
 
 `chunks_fts.rowid` 必须等于 `chunks.id`；写入的文本**先分词**（见 §9）。
 `entry_id` 只在 lexicon.db 中写出（词典/语法库）；没有该列的普通 v2 库按单 chunk 回退，
 `/v1/lexicon` 仍可工作。
+`sense_meta` 同样只在 lexicon.db 中出现；缺表时 `/v1/lexicon` 的 `gloss`
+退化为 chunk 文本启发式（`gloss_source:"chunk"`），`level` 由义项号推断。
 
 ## 3. locator_json（联合类型）
 

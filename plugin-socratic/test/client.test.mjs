@@ -97,3 +97,59 @@ test('only dictionary and grammar citations offer the word-card jump', () => {
     '§419',
   );
 });
+
+test('senseLines turns the sense layer into indented display rows', () => {
+  const { senseLines } = app.__test;
+  const long = 'x'.repeat(200);
+  const lines = senseLines({
+    senses: [
+      { n: 'I', level: 1, gloss: 'defensive armour', text: 'ignored', text_chars: 242 },
+      { n: 'A. 1.', level: 3, gloss: null, text: long, text_chars: 512 },
+      { n: null, level: null, text: 'short sense', text_chars: 11 },
+    ],
+  });
+  assert.equal(lines.length, 3);
+  assert.deepEqual(lines[0], {
+    n: 'I', level: 1, indent: 0, line: 'defensive armour', chars: 242,
+  });
+  assert.equal(lines[1].indent, 24, 'level 3 sits two 12px steps in');
+  assert.equal(lines[1].line.length, 120, 'falls back to a 120-char text head');
+  assert.equal(lines[1].line, long.slice(0, 120));
+  assert.equal(lines[1].chars, 512);
+  assert.equal(lines[2].indent, 0, 'missing level behaves like level 1');
+  assert.equal(lines[2].line, 'short sense');
+});
+
+test('senseLines returns [] without a sense layer (old sidecar / grammar)', () => {
+  const { senseLines } = app.__test;
+  assert.deepEqual(senseLines({ senses: [] }), []);
+  assert.deepEqual(senseLines({}), []);
+  assert.deepEqual(senseLines({ definition: 'raw legacy text only' }), []);
+  assert.deepEqual(senseLines(null), []);
+});
+
+test('entryHeadline prefers gloss and falls back to the definition head', () => {
+  const { entryHeadline } = app.__test;
+  const rich = entryHeadline({
+    headword: 'arma', pos: 'n.', homonym: 0,
+    gloss: 'defensive armour', gloss_source: 'tei',
+    definition: 'gen. plur. Cic. Or. ...',
+  });
+  assert.equal(rich.headword, 'arma');
+  assert.equal(rich.pos, 'n.');
+  assert.equal(rich.homonym, 0);
+  assert.equal(rich.gloss, 'defensive armour');
+  assert.equal(rich.glossSource, 'tei');
+  assert.equal(rich.fallbackText, 'gen. plur. Cic. Or. ...');
+
+  const long = 'y'.repeat(200);
+  const old = entryHeadline({ headword: 'in', definition: long });
+  assert.equal(old.gloss, null, 'old responses have no gloss');
+  assert.equal(old.fallbackText, long.slice(0, 80));
+  assert.equal(old.fallbackText.length, 80);
+
+  const empty = entryHeadline({ headword: 'sine' });
+  assert.equal(empty.gloss, null);
+  assert.equal(empty.fallbackText, '');
+  assert.equal(entryHeadline({}).headword, '');
+});

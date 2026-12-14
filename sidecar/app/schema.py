@@ -107,6 +107,17 @@ DDL = [
     "ON lexicon_headwords(lang, lower(headword))",
     "CREATE INDEX IF NOT EXISTS idx_lex_lower_lemma "
     "ON lexicon_headwords(lang, lower(lemma))",
+
+    # Optional per-sense enrichment (schema v2.2): the TEI original nests
+    # senses (`level`) and separates the gloss from the examples (`<cit>`);
+    # a flattened chunk keeps neither. Databases built or backfilled with
+    # `sense_meta` serve a readable entry, others fall back to a heuristic.
+    """CREATE TABLE IF NOT EXISTS sense_meta (
+        chunk_id      INTEGER PRIMARY KEY REFERENCES chunks(id),
+        level         INTEGER,
+        gloss         TEXT,
+        examples_json TEXT
+    )""",
 ]
 
 
