@@ -22,6 +22,10 @@ sidecar/cache/
 sidecar/calcbox-mpl/
 sidecar/state.db
 plugin-socratic/pre-step.log
+plugin-socratic-persona/persona.log
+
+# dogfood run logs (DSH host / sidecar) and their launcher shim
+logs/
 
 # host-only test harness (Windows sandbox tempfile ACLs); see the 2026-11-05 handoff
 .tmp-*
