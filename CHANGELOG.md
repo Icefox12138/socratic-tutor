@@ -222,6 +222,15 @@ dates, not commit dates.
 ## dsh-socratic
 
 ### 0.5.4 — unreleased
+- **The word card reads like a dictionary entry.** It now shows the entry's
+  one-line `gloss` first (tooltip marks a heuristic gloss when the database has
+  no `sense_meta`), then the senses as indented rows carrying the sense label,
+  each with its own 原文 fetch (one sense at 4000 characters), and 更多义项
+  paging through the sidecar's cursor. Entries without a sense layer — grammar
+  sections and sidecars older than 0.3.4 — keep the previous raw-definition
+  window and its 更多 paging untouched. Two pure view-model helpers
+  (`entryHeadline`, `senseLines`) are exported through `__test` and asserted by
+  three new client tests.
 - **Citation rows only offer the word card when the citation is a dictionary or
   grammar locator.** Both the console panel and the per-turn card used to send
   the raw locator ("book p.18") into the word lookup, which filled the search
