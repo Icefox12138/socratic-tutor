@@ -1,0 +1,52 @@
+{
+  "schema": 1,
+  "lesson_id": "latin-aeneid-1-01",
+  "line": "latin-aeneid-1",
+  "unit": 1,
+  "lesson": 1,
+  "title": "Aeneid 1.1–11：开篇的提问",
+  "passage": {
+    "source": "steadman",
+    "book": "ap-vergil-usa__collegevergil.2e.20may25-1",
+    "page_start": 18,
+    "page_end": 19
+  },
+  "background": "维吉尔用十一行同时交代三件事：主题（战争与一个人）、主角的处境（因命运而流亡、终将建城）、以及叙事者向缪斯提出的问题（哪一位神被冒犯、为何动怒）。读这一段的建议顺序是：先找出每句的主动词，再挂上主语与宾语，最后处理从句如何补充说明。",
+  "worked_example": "第 1 行 Arma virumque cano 中，动词 canō 是现在时第一人称单数（“我歌唱”），主语由词尾 -ō 表达，不必另写代词；arma 与 virum 是并列宾语，由 -que 连接。句子的骨架因此只有三个成分：主语（我）+ 动词 + 两个宾语。",
+  "vocab": [
+    {"headword": "arma", "lang": "latin", "gloss": "武器（复数，常代指战争）"},
+    {"headword": "vir", "lang": "latin", "gloss": "男人；英雄"},
+    {"headword": "cano", "lang": "latin", "gloss": "歌唱；赞颂（第一人称）"},
+    {"headword": "Troia", "lang": "latin", "gloss": "特洛伊（地名）"},
+    {"headword": "profugus", "lang": "latin", "gloss": "逃亡的、流离的"},
+    {"headword": "fatum", "lang": "latin", "gloss": "命运、神意"},
+    {"headword": "ira", "lang": "latin", "gloss": "愤怒"},
+    {"headword": "numen", "lang": "latin", "gloss": "神意、神力"}
+  ],
+  "grammar": [
+    {"scheme": "grammar", "section": "§404", "note": "fātō profugus：原因为夺格，说明流亡的缘由"},
+    {"scheme": "grammar", "section": "§419", "note": "quō nūmine laesō：名词 + 分词的独立夺格结构，独立于主句"}
+  ],
+  "questions": [
+    {
+      "q": "第 1 行的主动词是哪个词？它的人称与数如何体现主语？",
+      "rubric": "cano；第一人称单数，主语由词尾表达",
+      "answer_loc": {"source": "steadman", "book": "ap-vergil-usa__collegevergil.2e.20may25-1", "page": 18}
+    },
+    {
+      "q": "第 2–3 行中 fātō profugus 的 fātō 是什么格？说明它与哪个词搭配。",
+      "rubric": "夺格；表原因；与 profugus 搭配",
+      "answer_loc": {"source": "steadman", "book": "ap-vergil-usa__collegevergil.2e.20may25-1", "page": 18}
+    },
+    {
+      "q": "第 8–11 行是向缪斯提出的问题，请说出被追问的两个方面。",
+      "rubric": "哪一位神被冒犯（quō nūmine）/ 她为何动怒（quidve dolēns）",
+      "answer_loc": {"source": "steadman", "book": "ap-vergil-usa__collegevergil.2e.20may25-1", "page": 18}
+    }
+  ],
+  "review_cards": [
+    {"term": "cano", "definition": "我歌唱（现在时第一人称单数）"},
+    {"term": "profugus, -a, -um", "definition": "流亡的、被放逐的"},
+    {"term": "fātō profugus", "definition": "因命运而流亡：原因为夺格（§404）"}
+  ]
+}

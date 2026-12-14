@@ -1,0 +1,53 @@
+{
+  "schema": 1,
+  "lesson_id": "latin-aeneid-1-02",
+  "line": "latin-aeneid-1",
+  "unit": 1,
+  "lesson": 2,
+  "title": "Aeneid 1.12–22：迦太基与朱诺的偏爱",
+  "passage": {
+    "source": "steadman",
+    "book": "ap-vergil-usa__collegevergil.2e.20may25-1",
+    "page_start": 20,
+    "page_end": 21
+  },
+  "background": "这一段把镜头从主角转到对手：先写迦太基的地理与富有，再写朱诺对它的偏爱，最后写她恐惧的根源——一个源自特洛伊血脉的民族将来会摧毁她所爱的城。叙事的动力由此从“人的流亡”转到“神的敌意”。",
+  "worked_example": "第 12 行 Urbs antīqua fuit 的骨架是“主语 + 系动词”：urbs 是主格单数，fuit 是完成时（“曾经有一座”），Tyriī colōnī 作同位语补充 urbs 的居民身份。整句没有从句，先把它读成一句话，再去读后面两行的修饰成分。",
+  "vocab": [
+    {"headword": "urbs", "lang": "latin", "gloss": "城市"},
+    {"headword": "antiquus", "lang": "latin", "gloss": "古老的"},
+    {"headword": "colonus", "lang": "latin", "gloss": "移民、殖民者"},
+    {"headword": "dives", "lang": "latin", "gloss": "富有的"},
+    {"headword": "asper", "lang": "latin", "gloss": "严酷的、粗砺的"},
+    {"headword": "regnum", "lang": "latin", "gloss": "王权、王国"},
+    {"headword": "progenies", "lang": "latin", "gloss": "后代、子孙"},
+    {"headword": "sanguis", "lang": "latin", "gloss": "血、血统"}
+  ],
+  "grammar": [
+    {"scheme": "grammar", "section": "§419", "note": "posthabitā ... Samō：独立夺格，表示“把萨摩斯置于其次”"},
+    {"scheme": "grammar", "section": "§418", "note": "bellō superbum：限定夺格，说明“在哪方面骄横”"},
+    {"scheme": "grammar", "section": "§382", "note": "excidio Libyae：与目的/结果相关的与格用法"}
+  ],
+  "questions": [
+    {
+      "q": "第 12–14 行如何交代迦太基的地理位置？指出与之搭配的介词与格。",
+      "rubric": "contrā + 两个宾格（Ītaliam / Tiberīnaque ōstia）；与罗马隔海相对",
+      "answer_loc": {"source": "steadman", "book": "ap-vergil-usa__collegevergil.2e.20may25-1", "page": 20}
+    },
+    {
+      "q": "第 16 行 posthabitā Samō 是什么结构？被“置于次位”的是什么？",
+      "rubric": "独立夺格；萨摩斯（Samō）",
+      "answer_loc": {"source": "steadman", "book": "ap-vergil-usa__collegevergil.2e.20may25-1", "page": 20}
+    },
+    {
+      "q": "第 19–22 行朱诺听说了什么？用一句话概括这个间接陈述的内容。",
+      "rubric": "将有特洛伊血脉的后代兴起，推翻推罗人的城堡（并成为远播威名的民族）",
+      "answer_loc": {"source": "steadman", "book": "ap-vergil-usa__collegevergil.2e.20may25-1", "page": 20}
+    }
+  ],
+  "review_cards": [
+    {"term": "posthabitā Samō", "definition": "把萨摩斯置于次位：独立夺格（§419）"},
+    {"term": "bellō superbus", "definition": "在战争方面骄横：限定夺格（§418）"},
+    {"term": "progenies, -ēī f.", "definition": "后代、子孙"}
+  ]
+}

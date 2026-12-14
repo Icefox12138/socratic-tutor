@@ -1,0 +1,52 @@
+{
+  "schema": 1,
+  "lesson_id": "latin-aeneid-1-03",
+  "line": "latin-aeneid-1",
+  "unit": 1,
+  "lesson": 3,
+  "title": "Aeneid 1.23–33：旧怨、近因与海上的漂泊",
+  "passage": {
+    "source": "steadman",
+    "book": "ap-vergil-usa__collegevergil.2e.20may25-1",
+    "page_start": 22,
+    "page_end": 23
+  },
+  "background": "这一段把朱诺的敌意拆成两层：一层是深埋心里的旧怨（帕里斯的裁判与被轻视的美貌），一层是眼前的恐惧（她所爱的城将被特洛伊后裔毁灭）。段末把镜头交回主角：特洛伊的残部被挡在拉丁姆之外，多年绕行诸海。",
+  "worked_example": "第 31 行 arcēbat longē Latiō 中，arcēbat 是未完成时，表示“一直、持续地阻挡”；Latiō 是与 arcēre 搭配的夺格，说明被挡在“哪里之外”。把未完成时的持续意味读出来，才能感到这一段描写的不是一次事件，而是长年的处境。",
+  "vocab": [
+    {"headword": "metuo", "lang": "latin", "gloss": "害怕、担忧"},
+    {"headword": "memor", "lang": "latin", "gloss": "记得的、念念不忘的"},
+    {"headword": "iudicium", "lang": "latin", "gloss": "裁判、判断"},
+    {"headword": "iniuria", "lang": "latin", "gloss": "不公、伤害"},
+    {"headword": "reliquiae", "lang": "latin", "gloss": "残余、残部"},
+    {"headword": "arceo", "lang": "latin", "gloss": "阻挡、排斥"},
+    {"headword": "aequor", "lang": "latin", "gloss": "海面、平阔的水面"},
+    {"headword": "annus", "lang": "latin", "gloss": "年"}
+  ],
+  "grammar": [
+    {"scheme": "grammar", "section": "§404", "note": "hīs accēnsa：原因为夺格，“被这些事激怒”"},
+    {"scheme": "grammar", "section": "§419", "note": "memor ... bellī 属形容词带属格，与独立夺格区分：这里没有分词，不构成独立夺格"}
+  ],
+  "questions": [
+    {
+      "q": "第 23–28 行列出朱诺记着的旧事，请至少说出两件。",
+      "rubric": "帕里斯的裁判 / 被轻视的美貌（iniūria formae）/ 被憎恨的族系 / 被掠走的伽倪墨得斯",
+      "answer_loc": {"source": "steadman", "book": "ap-vergil-usa__collegevergil.2e.20may25-1", "page": 22}
+    },
+    {
+      "q": "第 29–31 行：谁在阻挡谁？被挡在什么地方之外？",
+      "rubric": "朱诺阻挡特洛伊残部；挡在拉丁姆（Latiō）之外",
+      "answer_loc": {"source": "steadman", "book": "ap-vergil-usa__collegevergil.2e.20may25-1", "page": 22}
+    },
+    {
+      "q": "第 32–33 行用什么方式交代他们此后的处境？",
+      "rubric": "被命运驱赶、多年绕行诸海（multōs per annōs errābant ... maria omnia circum）",
+      "answer_loc": {"source": "steadman", "book": "ap-vergil-usa__collegevergil.2e.20may25-1", "page": 22}
+    }
+  ],
+  "review_cards": [
+    {"term": "hīs accēnsa", "definition": "被这些事激怒：原因为夺格（§404）"},
+    {"term": "arcēbat ... Latiō", "definition": "把（他们）挡在拉丁姆之外：arcēre + 夺格"},
+    {"term": "reliquiae, -ārum f. pl.", "definition": "残余、残部（此处指特洛伊的幸存者）"}
+  ]
+}
