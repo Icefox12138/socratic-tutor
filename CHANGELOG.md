@@ -193,6 +193,13 @@ dates, not commit dates.
 
 ## dsh-socratic
 
+### 0.5.4 — unreleased
+- **Citation rows only offer the word card when the citation is a dictionary or
+  grammar locator.** Both the console panel and the per-turn card used to send
+  the raw locator ("book p.18") into the word lookup, which filled the search
+  box with a book name and answered "not found". Page citations keep their
+  page-image link instead; the helper is asserted by a new client test.
+
 ### 0.5.3 — 2026-12-14
 - **`engines.dsh` gains the audited 0.3 line**: `|| >=0.3.0-rc.1 <0.4.0-0`
   (0.2.x arms unchanged). 0.5.1/0.5.2 refused every 0.3.x, so on DSH 0.3.0-rc.1
@@ -331,6 +338,14 @@ dates, not commit dates.
 - 12 contract tests.
 
 ## dsh-socratic-curriculum
+
+### 0.1.3 — unreleased
+- **Teaching order for beginners**: the injected lesson block now reads
+  **new words → grammar/syntax → background/example → questions**, and spells the
+  LEARN order out (① give a gloss for each new word ② explain the grammar
+  ③ walk through the running translation line by line, page image as the source
+  of truth). Dogfood feedback: the first wall for a Latin beginner is
+  vocabulary, not the sentence.
 
 ### 0.1.2 — 2026-12-14
 - Same `engines.dsh` widening as the tools bundle (`|| >=0.3.0-rc.1 <0.4.0-0`).

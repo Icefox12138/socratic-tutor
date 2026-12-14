@@ -141,6 +141,18 @@ test("lessonText carries title, page range, vocab, grammar and questions", () =>
   assert.equal(lessonText(null), "");
 });
 
+test("lessonText reads vocabulary and grammar before the running translation", () => {
+  const text = lessonText(LESSON);
+  const vocab = text.indexOf("新词（先过一遍）");
+  const grammar = text.indexOf("语法/句法：");
+  const background = text.indexOf("背景：");
+  const questions = text.indexOf("问题：");
+  assert.ok(vocab > 0 && grammar > vocab, "new words must precede grammar");
+  assert.ok(background > grammar, "the running explanation follows the grammar");
+  assert.ok(questions > background, "practice questions stay last");
+  assert.ok(text.includes("LEARN 顺序"), "the teaching order must be spelled out");
+});
+
 // ── pre-step injection ───────────────────────────────────────────────────────
 
 function preStepPayload(step) {

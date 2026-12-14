@@ -85,3 +85,15 @@ test('the turn tail renders nothing without citations', () => {
   const turn = slotted.find((row) => row.spec.id === 'socratic-turn-citations').component;
   assert.equal(turn({}), null);
 });
+
+test('only dictionary and grammar citations offer the word-card jump', () => {
+  const { lexiconQueryFor } = app.__test;
+  assert.equal(lexiconQueryFor({ scheme: null, locator: 'book p.18' }), '');
+  assert.equal(lexiconQueryFor({ scheme: 'page', locator: 'book p.18' }), '');
+  assert.equal(lexiconQueryFor({}), '');
+  assert.equal(lexiconQueryFor({ scheme: 'dict', locator: 'arma · s.I' }), 'arma');
+  assert.equal(
+    lexiconQueryFor({ scheme: 'grammar', locator: '§419 ABLATIVE ABSOLUTE' }),
+    '§419',
+  );
+});

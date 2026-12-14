@@ -34,6 +34,19 @@ window.__ModuleLoader__.load({
       } catch (e) { /* no window: nothing to jump to */ }
     }
 
+    // A citation row can open the word card only when the citation IS a
+    // dictionary or grammar locator ("arma · s.I", "§419 ABLATIVE ABSOLUTE").
+    // Page citations ("book p.18") have their own page-image link; feeding that
+    // book name into the lookup box only produced "not found" noise.
+    function lexiconQueryFor(citation) {
+      if (!citation) return '';
+      const scheme = String(citation.scheme || '');
+      if (scheme !== 'dict' && scheme !== 'grammar') return '';
+      const locator = String(citation.locator || '').trim();
+      if (!locator) return '';
+      return locator.split(' · ')[0].split(/\s+/)[0].trim();
+    }
+
     function useSocratic(sessionId, open) {
       const [state, setState] = React.useState(null);
       const [citations, setCitations] = React.useState([]);
@@ -165,20 +178,23 @@ window.__ModuleLoader__.load({
           ),
           h('div', { style: { marginTop: 8, fontWeight: 600 } }, '最近引用'),
           !citations.length && h('div', { style: { opacity: 0.65 } }, '还没有引用；让导师调用 kb_search。'),
-          citations.map((c) => h('div', {
-            key: c.id,
-            style: { borderTop: '1px dashed rgba(127,127,127,.25)', padding: '6px 0' },
-          },
-            h('div', { style: { fontWeight: 600, wordBreak: 'break-all' } },
-              c.locator || '', tierBadge(c), roleBadge(c),
-              h('span', { style: link, onClick: () => openLexicon(c.locator) }, '词条 ↗')),
-            c.url && h('a', {
-              style: link, href: c.url, target: '_blank', rel: 'noreferrer',
-            }, '原文 ↗'),
-            h('div', { style: { opacity: 0.75, margin: '2px 0' } },
-              (c.snippet || '').slice(0, 120)),
-            c.page_image && h('span', { style: link, onClick: () => setImg(c.page_image) }, '查看页图'),
-          )),
+          citations.map((c) => {
+            const lex = lexiconQueryFor(c);
+            return h('div', {
+              key: c.id,
+              style: { borderTop: '1px dashed rgba(127,127,127,.25)', padding: '6px 0' },
+            },
+              h('div', { style: { fontWeight: 600, wordBreak: 'break-all' } },
+                c.locator || '', tierBadge(c), roleBadge(c),
+                lex ? h('span', { style: link, onClick: () => openLexicon(lex) }, '词条 ↗') : null),
+              c.url && h('a', {
+                style: link, href: c.url, target: '_blank', rel: 'noreferrer',
+              }, '原文 ↗'),
+              h('div', { style: { opacity: 0.75, margin: '2px 0' } },
+                (c.snippet || '').slice(0, 120)),
+              c.page_image && h('span', { style: link, onClick: () => setImg(c.page_image) }, '查看页图'),
+            );
+          }),
           h('div', { style: { marginTop: 8 } },
             h('a', {
               style: link,
@@ -234,6 +250,7 @@ window.__ModuleLoader__.load({
         items.map((c) => {
           const greek = c.lang === 'greek';
           const pageOnly = c.lang === 'page';
+          const lex = lexiconQueryFor(c);
           // tier/role come from the citation row; NULL means "not recorded",
           // which is not the same as tier "unknown" — render nothing then.
           const tier = c.tier || null;
@@ -266,10 +283,10 @@ window.__ModuleLoader__.load({
               style: { color: 'inherit', textDecoration: 'underline' },
               href: c.url, target: '_blank', rel: 'noreferrer',
             }, '原文 ↗'),
-            h('span', {
+            lex ? h('span', {
               style: { color: 'inherit', textDecoration: 'underline', cursor: 'pointer' },
-              onClick: () => openLexicon(c.locator),
-            }, '词条 ↗'),
+              onClick: () => openLexicon(lex),
+            }, '词条 ↗') : null,
             pageOnly
               ? h('span', { style: { opacity: 0.75 } }, '扫描本：章回页图')
               : (greek
@@ -619,6 +636,8 @@ window.__ModuleLoader__.load({
 
     return {
       inject: ['slots'],
+      // Shapes asserted by test/client.test.mjs (the bundle has no import graph).
+      __test: { lexiconQueryFor, openLexicon },
       apply(ctx) {
         ctx.slots.inject('conversation.composer.dock', () => ctx.slots.register({
           name: 'conversation.composer.dock',
