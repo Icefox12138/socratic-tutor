@@ -23,7 +23,7 @@ dates, not commit dates.
 
 ## sidecar
 
-### 0.3.5 — unreleased
+### 0.3.5 — 2026-12-14
 - **A correct answer is no longer graded wrong for its diacritics.** The rule
   evaluator only lowercased and stripped whitespace, so a learner answering
   `canō` to a rubric written `cano` scored 0/1 hits and was marked wrong (then
@@ -257,7 +257,7 @@ dates, not commit dates.
 
 ## dsh-socratic
 
-### 0.5.5 — unreleased
+### 0.5.5 — 2026-12-14
 - **`socratic_step` forwards `expected`.** The state machine and the sidecar
   already accepted the field, but the tool schema did not declare it, so a tutor
   that passed `{"expected": "cano"}` had it silently dropped — the state kept
