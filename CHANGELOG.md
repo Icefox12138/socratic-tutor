@@ -23,7 +23,7 @@ dates, not commit dates.
 
 ## sidecar
 
-### 0.3.4 — unreleased
+### 0.3.4 — 2026-12-14
 - **Word cards are readable (schema v2.2)**: a dictionary entry now carries
   `senses[]` — one item per TEI `<sense>`, with the original sense label and its
   nesting level — plus a one-line `gloss`, instead of only the sense chunks joined
@@ -229,7 +229,7 @@ dates, not commit dates.
 
 ## dsh-socratic
 
-### 0.5.4 — unreleased
+### 0.5.4 — 2026-12-14
 - **The word card reads like a dictionary entry.** It now shows the entry's
   one-line `gloss` first (tooltip marks a heuristic gloss when the database has
   no `sense_meta`), then the senses as indented rows carrying the sense label,
@@ -384,7 +384,7 @@ dates, not commit dates.
 
 ## dsh-socratic-curriculum
 
-### 0.1.3 — unreleased
+### 0.1.3 — 2026-12-14
 - **Teaching order for beginners**: the injected lesson block now reads
   **new words → grammar/syntax → background/example → questions**, and spells the
   LEARN order out (① give a gloss for each new word ② explain the grammar
