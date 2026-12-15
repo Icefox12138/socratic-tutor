@@ -4,6 +4,7 @@ import os
 import sqlite3
 import sys
 import unittest
+from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -124,6 +125,134 @@ def _dup_fixture(path):
         con.execute("INSERT INTO lexicon_headwords(lang, headword, lemma, pos,"
                     " homonym, entry_id, source_id) VALUES('latin',?,?,?,?,?,?)",
                     (headword, headword, "", homonym, chunk_id, "ls"))
+    con.commit()
+    con.close()
+
+
+#: Entries for the D9-A dictionary-normalization tests. Each row is one TEI
+#: sense chunk with its `sense_meta` gloss, so the top-level `gloss` is the
+#: edition's own wording (the same shape as the real lexicon database).
+#: (entry_id, lang, headword, homonym, gloss)
+_NORM_ENTRIES = [
+    # --- macrons / case / lemmatization ---------------------------------
+    (100, "latin", "cano", 0, "to sing, celebrate, tell in song."),
+    (101, "latin", "canus", 0, "white, hoary."),
+    (102, "latin", "numen", 0, "divine will, deity."),
+    (103, "latin", "laesus", 0, "a, um, Part., from laedo."),
+    (104, "latin", "laedo", 0, "to hurt by striking, wound, injure."),
+    (105, "latin", "fatum", 0, "that which is ordained, fate."),
+    (106, "latin", "impello", 0, "to push, drive, strike against."),
+    (107, "latin", "regina", 0, "a queen."),
+    (108, "latin", "dolens", 0, "Part. and P. a., from doleo."),
+    (109, "latin", "doleo", 0, "to feel pain, suffer pain."),
+    (110, "latin", "colonus", 0, "a husbandman, tiller of the soil."),
+    (111, "latin", "colo", 0, "to cultivate, till, tend."),
+    (112, "latin", "teneo", 0, "to hold, keep, have in the hand."),
+    (113, "latin", "Saturnius", 0, "Sātur-nĭus, ii, v. Saturnus, A."),
+    (114, "latin", "Saturnus", 0, "the god Saturn, an ancient Italian deity."),
+    (115, "latin", "metuo", 0, "to fear, be afraid."),
+    # --- the Mūsa/mus and deum/de regressions ---------------------------
+    (116, "latin", "Musa", 1, "a muse, one of the goddesses of poetry."),
+    (117, "latin", "Musa", 2, "a Roman surname."),
+    (118, "latin", "mus", 1, "a mouse."),
+    (119, "latin", "causa", 0, "a cause, reason, motive."),
+    (120, "latin", "memoro", 0, "to mention, recount, relate."),
+    (121, "latin", "ego", 0, "I, myself."),
+    (122, "latin", "Tyrius", 0, "a, um, v. Tyrus."),
+    (123, "latin", "Tyrus", 0, "Tyre, a famous city of the Phoenicians."),
+    (124, "latin", "Aeneas", 0, "son of Venus and Anchises, hero of the Aeneid."),
+    (125, "latin", "aeneus", 0, "of copper, brazen."),
+    # --- Latin J/I spellings (the real L&S is J-spelled) -----------------
+    (126, "latin", "Juno", 0, "the goddess Juno, daughter of Saturn."),
+    (127, "latin", "Juppiter", 0, "Jupiter, the chief god of the Romans."),
+    (128, "latin", "Jovis", 0, "of Jupiter."),
+    (129, "latin", "vir", 0, "a man, a husband."),
+    (130, "latin", "quid", 0, "v. 1. quis."),
+    (131, "latin", "quis", 1, "who? which? what?"),
+    (132, "latin", "Troia", 0, "ae, v. 1. Tros, A."),
+    (133, "latin", "Troja", 0, "ae, v. 1. Tros, A."),
+    (134, "latin", "Tros", 1, "a king of Phrygia, after whom Troy was named."),
+    (135, "latin", "Tros", 2, "ōis, m., v. 1. Tros, B. 4."),
+    (136, "latin", "deus", 0, "a god, deity."),
+    (137, "latin", "de", 1, "down, from."),
+    (138, "latin", "profugus", 0, "that flees or has fled, fugitive."),
+    (139, "latin", "arma", 0, "arms, weapons, implements of war."),
+    (140, "latin", "auris", 0, "the ear, the organ of hearing."),
+    (141, "latin", "ora", 1, "the border, brim, edge, margin, coast."),
+    (142, "latin", "Ora", 2, "the name of Hersilia, as a goddess."),
+    (143, "latin", "terra", 0, "the earth, land, ground."),
+    (144, "latin", "Latium", 0, "Latium, a country of Italy."),
+    (145, "latin", "latio", 0, "a bringing, proposing."),
+    (146, "latin", "major", 0, "greater, larger."),
+    (147, "latin", "ejus", 0, "of him, of her, of it."),
+    (148, "latin", "is", 0, "he, she, it."),
+    (149, "latin", "jam", 0, "now, already."),
+    (150, "latin", "judicium", 0, "judgment, decision."),
+    (151, "latin", "jubeo", 0, "to order, command."),
+    (152, "latin", "quo", 0, "where, whither; for which reason."),
+    # --- cross-reference sources and targets ----------------------------
+    (153, "latin", "advoco", 0, "to call to, summon."),
+    (154, "latin", "advocatus", 0,
+     "a legal assistant, counsellor, etc., v. advoco fin."),
+    (155, "latin", "cado", 0, "to fall, drop, fall down."),
+    (156, "latin", "accido", 0,
+     "sup., 3, v. n. cado, to fall upon or down upon a thing."),
+    (157, "latin", "aegilopa", 0, "v. aegilops."),
+    (158, "latin", "aegilops", 0, "v. capra."),
+    (159, "latin", "capra", 0, "a she-goat."),
+    (160, "latin", "selfref", 0, "v. selfref."),
+    (161, "latin", "aliquis", 0, "v. 1. quīs."),
+    (162, "latin", "Iunonigena", 0, "v. Iūnō."),
+    (163, "latin", "abspello", 0, "v. asp-."),
+    # --- enclitic guard words --------------------------------------------
+    (164, "latin", "quisque", 0, "each, every."),
+    (165, "latin", "deni", 0, "ten each."),
+    (166, "latin", "ago", 0, "to drive, do, act."),
+    (167, "latin", "inter", 0, "between, among."),
+    (168, "latin", "super", 0, "above, over."),
+    # --- Greek (accents are part of the headword) ------------------------
+    (170, "greek", "μῆνις", 0, "wrath, anger; μῆνιν ἄειδε."),
+    (171, "greek", "ἀείδω", 0, "to sing, celebrate."),
+    (172, "greek", "ἀνήρ", 0, "a man, husband."),
+]
+
+
+def _norm_fixture(path):
+    """A small lexicon with every shape the D9-A normalization handles."""
+    schema.ensure_v2(path)
+    con = sqlite3.connect(path)
+    if "entry_id" not in {r[1] for r in con.execute("PRAGMA table_info(chunks)")}:
+        con.execute("ALTER TABLE chunks ADD COLUMN entry_id INTEGER")
+    con.execute("INSERT INTO sources(source_id, adapter, license) "
+                "VALUES('ls','lexicon','CC BY-SA')")
+    con.execute("INSERT INTO sources(source_id, adapter, license) "
+                "VALUES('lsj','lexicon','CC BY-SA')")
+    con.execute(
+        "INSERT INTO documents(document_id, source_id, title, kind, canonical_url) "
+        "VALUES('ls','ls','A Latin Dictionary','dictionary',"
+        "'https://www.perseus.tufts.edu/hopper/text?doc=ls')")
+    con.execute(
+        "INSERT INTO documents(document_id, source_id, title, kind, canonical_url) "
+        "VALUES('lsj','lsj','A Greek-English Lexicon','dictionary',"
+        "'https://www.perseus.tufts.edu/hopper/text?doc=Perseus:text:1999.04.0057')")
+    for entry_id, lang, headword, homonym, gloss in _NORM_ENTRIES:
+        doc = "lsj" if lang == "greek" else "ls"
+        source = "lsj" if lang == "greek" else "ls"
+        con.execute(
+            "INSERT INTO chunks(id, document_id, ordinal, section, text, stream,"
+            " locator_json, entry_id) VALUES(?,?,?,?,?,'definition',?,?)",
+            (entry_id, doc, entry_id, "I", gloss,
+             json.dumps({"scheme": "dict", "headword": headword,
+                         "homonym": homonym or None,
+                         "lang": "grc" if lang == "greek" else "lat"},
+                        ensure_ascii=False),
+             entry_id))
+        con.execute("INSERT INTO sense_meta(chunk_id, level, gloss, examples_json)"
+                    " VALUES(?,?,?,NULL)", (entry_id, 1, gloss))
+        con.execute(
+            "INSERT INTO lexicon_headwords(lang, headword, lemma, pos, homonym,"
+            " entry_id, source_id) VALUES(?,?,?,?,?,?,?)",
+            (lang, headword, headword, "", homonym, entry_id, source))
     con.commit()
     con.close()
 
@@ -537,6 +666,339 @@ class TestLexiconEndpoint(unittest.TestCase):
         self.assertEqual(policy["sources"]["grammar-smyth"]["catalogue"], "lexicon")
         kinds = {c["kind"] for c in policy["channels"]}
         self.assertIn("lexicon-sqlite", kinds)
+
+
+class TestLexiconNormalization(unittest.TestCase):
+    """D9-A: inflected/macronized forms, matched_by and cross_ref."""
+
+    def setUp(self):
+        self.old = config.LEXICON_DB
+        self.addCleanup(self._restore)
+
+    def _restore(self):
+        config.LEXICON_DB = self.old
+        lexicon.reset()
+
+    def _lookup(self, form, path, **kwargs):
+        return lexicon.lookup(form, lang="latin", path=path, **kwargs)
+
+    @staticmethod
+    def _heads(out):
+        return [entry["headword"] for entry in out["entries"]]
+
+    def _first(self, form, path, **kwargs):
+        out = self._lookup(form, path, **kwargs)
+        self.assertEqual(out["reason"], None, form)
+        self.assertTrue(out["entries"], form)
+        return out["entries"][0]
+
+    def test_exact_headword_keeps_priority(self):
+        with TemporaryDirectory() as d:
+            path = os.path.join(d, "lex.db")
+            _norm_fixture(path)
+            arma = self._first("arma", path)
+            self.assertEqual((arma["headword"], arma["matched_by"]),
+                             ("arma", "exact"))
+            cano = self._first("cano", path)
+            self.assertEqual((cano["headword"], cano["matched_by"]),
+                             ("cano", "exact"))
+
+    def test_macrons_and_case_fold_to_the_headword(self):
+        with TemporaryDirectory() as d:
+            path = os.path.join(d, "lex.db")
+            _norm_fixture(path)
+            for form in ("Mūsa", "musa"):
+                out = self._lookup(form, path)
+                self.assertEqual(self._heads(out), ["Musa", "Musa"], form)
+                self.assertNotIn("mus", self._heads(out), form)
+                self.assertEqual([e["homonym"] for e in out["entries"]], [1, 2])
+                self.assertEqual(out["entries"][0]["matched_by"], "folded")
+            regina = self._first("rēgīna", path)
+            self.assertEqual((regina["headword"], regina["matched_by"]),
+                             ("regina", "folded"))
+            upper = self._first("Cano", path)
+            self.assertEqual((upper["headword"], upper["matched_by"]),
+                             ("cano", "folded"))
+
+    def test_latin_j_i_spellings(self):
+        """L&S prints j, the lesson texts print i; both must reach the entry."""
+        with TemporaryDirectory() as d:
+            path = os.path.join(d, "lex.db")
+            _norm_fixture(path)
+            with mock.patch.object(lexicon, "_simplemma", None):
+                cases = [
+                    ("Iūnō", "Juno", "j_variant"),
+                    ("Iuppiter", "Juppiter", "j_variant"),
+                    ("eius", "ejus", "j_variant"),
+                    ("maior", "major", "j_variant"),
+                    ("iam", "jam", "j_variant"),
+                    ("iudicium", "judicium", "j_variant"),
+                    ("Juno", "Juno", "exact"),
+                ]
+                for form, headword, matched_by in cases:
+                    first = self._first(form, path)
+                    self.assertEqual((first["headword"], first["matched_by"]),
+                                     (headword, matched_by), form)
+
+    def test_lemma_is_run_on_the_folded_form(self):
+        if lexicon._simplemma is None:
+            self.skipTest("simplemma is not installed in this environment")
+        with TemporaryDirectory() as d:
+            path = os.path.join(d, "lex.db")
+            _norm_fixture(path)
+            cases = [
+                ("nūmine", "numen", "lemma"),
+                ("fātō", "fatum", "lemma"),
+                ("impulerit", "impello", "lemma"),
+                ("colōnī", "colonus", "lemma"),
+                ("tenuēre", "teneo", "lemma"),
+                ("memorā", "memoro", "lemma"),
+                ("mihī", "ego", "lemma"),
+                ("virum", "vir", "lemma"),
+                ("causās", "causa", "lemma"),
+                ("Aenēās", "Aeneas", "folded"),
+            ]
+            for form, headword, matched_by in cases:
+                first = self._first(form, path)
+                self.assertEqual((first["headword"], first["matched_by"]),
+                                 (headword, matched_by), form)
+            # `colōnī` is a form of colonus, never the 4-character stem `colo`.
+            coloni = self._lookup("colōnī", path)
+            self.assertNotIn("colo", self._heads(coloni))
+            # `deum` is a form of deus, never the 2-letter preposition `de`.
+            deum = self._lookup("deum", path)
+            self.assertEqual(self._heads(deum), ["deus"])
+            # a J/I lemma: iussit -> iubeo -> jubeo in a J-spelled dictionary
+            iussit = self._first("iussit", path)
+            self.assertEqual((iussit["headword"], iussit["matched_by"]),
+                             ("jubeo", "lemma"))
+
+    def test_no_four_char_stem_matches_without_simplemma(self):
+        """The old `_stem` keys produced mus/colo/de; they are gone."""
+        with TemporaryDirectory() as d:
+            path = os.path.join(d, "lex.db")
+            _norm_fixture(path)
+            with mock.patch.object(lexicon, "_simplemma", None):
+                musa = self._lookup("Mūsa", path)
+                self.assertEqual(self._heads(musa), ["Musa", "Musa"])
+                self.assertNotIn("mus", self._heads(musa))
+                self.assertNotIn("colo", self._heads(self._lookup("colōnī", path)))
+                self.assertNotIn("de", self._heads(self._lookup("deum", path)))
+
+    def test_candidates_work_without_simplemma(self):
+        with TemporaryDirectory() as d:
+            path = os.path.join(d, "lex.db")
+            _norm_fixture(path)
+            with mock.patch.object(lexicon, "_simplemma", None):
+                cases = [
+                    ("causās", "causa", "candidate"),     # -as -> -a
+                    ("causam", "causa", "candidate"),     # -am -> -a
+                    ("fātō", "fatum", "candidate"),       # -o  -> -um
+                    ("terris", "terra", "candidate"),     # -is -> -a
+                    ("colonos", "colonus", "candidate"),  # -os -> -us
+                    ("Troiae", "Troia", "candidate"),     # -ae -> -a
+                ]
+                for form, headword, matched_by in cases:
+                    first = self._first(form, path)
+                    self.assertEqual((first["headword"], first["matched_by"]),
+                                     (headword, matched_by), form)
+                # a candidate comes after the exact entry it competes with
+                latio = self._lookup("latio", path)
+                self.assertEqual(
+                    [(e["headword"], e["matched_by"]) for e in latio["entries"]],
+                    [("latio", "exact"), ("Latium", "candidate")])
+
+    def test_or_is_lemma_before_candidate(self):
+        """`oris` → auris (lemma) and ora (candidate); the noun `ora` first."""
+        with TemporaryDirectory() as d:
+            path = os.path.join(d, "lex.db")
+            _norm_fixture(path)
+            out = self._lookup("oris", path)
+            heads = self._heads(out)
+            if lexicon._simplemma is not None:
+                self.assertEqual(heads[0], "auris")
+                self.assertEqual(out["entries"][0]["matched_by"], "lemma")
+                self.assertLess(heads.index("auris"), heads.index("ora"))
+            else:
+                self.assertNotIn("auris", heads)
+            self.assertIn("ora", heads)
+            with mock.patch.object(lexicon, "_simplemma", None):
+                bare = self._lookup("oris", path)
+                self.assertEqual(self._heads(bare)[:2], ["ora", "Ora"])
+                self.assertEqual(bare["entries"][0]["matched_by"], "candidate")
+
+    def test_enclitics_work_without_simplemma(self):
+        with TemporaryDirectory() as d:
+            path = os.path.join(d, "lex.db")
+            _norm_fixture(path)
+            with mock.patch.object(lexicon, "_simplemma", None):
+                arma = self._first("armaque", path)
+                self.assertEqual((arma["headword"], arma["matched_by"]),
+                                 ("arma", "enclitic"))
+                quid = self._first("quidve", path)
+                self.assertEqual((quid["headword"], quid["matched_by"]),
+                                 ("quid", "enclitic"))
+                self.assertEqual(quid["cross_ref"]["headword"], "quis")
+                quidne = self._first("quidne", path)
+                self.assertEqual((quidne["headword"], quidne["matched_by"]),
+                                 ("quid", "enclitic"))
+
+    def test_enclitic_stem_is_lemmatized(self):
+        if lexicon._simplemma is None:
+            self.skipTest("simplemma is not installed in this environment")
+        with TemporaryDirectory() as d:
+            path = os.path.join(d, "lex.db")
+            _norm_fixture(path)
+            vir = self._first("virumque", path)
+            self.assertEqual((vir["headword"], vir["matched_by"]),
+                             ("vir", "enclitic"))
+
+    def test_enclitic_only_when_the_direct_stages_fail(self):
+        with TemporaryDirectory() as d:
+            path = os.path.join(d, "lex.db")
+            _norm_fixture(path)
+            with mock.patch.object(lexicon, "_simplemma", None):
+                # `quisque` is a headword: it is not `quis` + -que.
+                out = self._lookup("quisque", path)
+                self.assertEqual(self._heads(out), ["quisque"])
+                self.assertEqual(out["entries"][0]["matched_by"], "exact")
+
+    def test_lexical_words_ending_in_a_clitic_are_not_stripped(self):
+        """`denique` is not deni + -que; `interne` is not inter + -ne."""
+        with TemporaryDirectory() as d:
+            path = os.path.join(d, "lex.db")
+            _norm_fixture(path)
+            with mock.patch.object(lexicon, "_simplemma", None):
+                for form in ("denique", "interne", "superne"):
+                    out = self._lookup(form, path)
+                    self.assertEqual(out["reason"], "not_found", form)
+                    self.assertEqual(out["entries"], [], form)
+
+    def test_limit_still_truncates_in_key_order(self):
+        with TemporaryDirectory() as d:
+            path = os.path.join(d, "lex.db")
+            _norm_fixture(path)
+            with mock.patch.object(lexicon, "_simplemma", None):
+                one = self._lookup("Mūsa", path, limit=1)
+                self.assertEqual(self._heads(one), ["Musa"])
+                self.assertEqual(
+                    len(self._lookup("Mūsa", path, limit=10)["entries"]), 2)
+
+    def test_cross_ref_v_style_glosses(self):
+        with TemporaryDirectory() as d:
+            path = os.path.join(d, "lex.db")
+            _norm_fixture(path)
+            with mock.patch.object(lexicon, "_simplemma", None):
+                quid = self._first("quid", path)
+                self.assertEqual(quid["gloss"], "v. 1. quis.")
+                self.assertEqual(quid["cross_ref"],
+                                 {"headword": "quis", "gloss": "who? which? what?"})
+                troia = self._first("Troia", path)
+                self.assertEqual(troia["gloss"], "ae, v. 1. Tros, A.")
+                self.assertEqual(troia["cross_ref"]["headword"], "Tros")
+                self.assertIn("king of Phrygia", troia["cross_ref"]["gloss"])
+                saturnius = self._first("Saturnius", path)
+                self.assertEqual(saturnius["gloss"],
+                                 "Sātur-nĭus, ii, v. Saturnus, A.")
+                self.assertEqual(saturnius["cross_ref"]["headword"], "Saturnus")
+                tyrius = self._first("Tyrius", path)
+                self.assertEqual(tyrius["cross_ref"]["headword"], "Tyrus")
+
+    def test_cross_ref_from_style_glosses(self):
+        with TemporaryDirectory() as d:
+            path = os.path.join(d, "lex.db")
+            _norm_fixture(path)
+            with mock.patch.object(lexicon, "_simplemma", None):
+                laesus = self._first("laesus", path)
+                self.assertEqual(laesus["gloss"], "a, um, Part., from laedo.")
+                self.assertEqual(laesus["cross_ref"],
+                                 {"headword": "laedo",
+                                  "gloss": "to hurt by striking, wound, injure."})
+                dolens = self._first("dolens", path)
+                self.assertEqual(dolens["gloss"], "Part. and P. a., from doleo.")
+                self.assertEqual(dolens["cross_ref"]["headword"], "doleo")
+
+    def test_cross_ref_follows_one_hop_only(self):
+        with TemporaryDirectory() as d:
+            path = os.path.join(d, "lex.db")
+            _norm_fixture(path)
+            with mock.patch.object(lexicon, "_simplemma", None):
+                first = self._first("aegilopa", path)
+                self.assertEqual(first["cross_ref"],
+                                 {"headword": "aegilops", "gloss": "v. capra."})
+                self.assertNotIn("cross_ref", first["cross_ref"])
+                second = self._first("aegilops", path)
+                self.assertEqual(second["cross_ref"]["headword"], "capra")
+
+    def test_cross_ref_target_uses_the_same_normalization(self):
+        with TemporaryDirectory() as d:
+            path = os.path.join(d, "lex.db")
+            _norm_fixture(path)
+            with mock.patch.object(lexicon, "_simplemma", None):
+                aliquis = self._first("aliquis", path)        # target `quīs`
+                self.assertEqual(aliquis["cross_ref"]["headword"], "quis")
+                iunonigena = self._first("Iunonigena", path)  # target `Iūnō`
+                self.assertEqual(iunonigena["cross_ref"]["headword"], "Juno")
+                self.assertEqual(iunonigena["cross_ref"]["gloss"],
+                                 "the goddess Juno, daughter of Saturn.")
+
+    def test_cross_ref_ignores_definitions_and_missing_targets(self):
+        with TemporaryDirectory() as d:
+            path = os.path.join(d, "lex.db")
+            _norm_fixture(path)
+            with mock.patch.object(lexicon, "_simplemma", None):
+                # definitions that merely mention `v.`/`from` are left alone
+                for form in ("advocatus", "accido", "abspello", "selfref"):
+                    entry = self._first(form, path)
+                    self.assertNotIn("cross_ref", entry, form)
+                self.assertEqual(self._first("abspello", path)["gloss"],
+                                 "v. asp-.")
+                # an ordinary definition is still trimmed at the citation
+                self.assertIn("a legal assistant",
+                              self._first("advocatus", path)["gloss"])
+
+    def test_lemmas_helper_drops_the_stem_keys(self):
+        with mock.patch.object(lexicon, "_simplemma", None):
+            self.assertEqual(lexicon.lemmas("Mūsa"), ["Mūsa", "musa"])
+            self.assertEqual(lexicon.lemmas("deum"), ["deum"])
+            self.assertNotIn("de", lexicon.lemmas("deum"))
+            self.assertIn("juno", lexicon.lemmas("Iūnō"))
+            self.assertIn("causa", lexicon.lemmas("causās"))
+
+    def test_greek_lemma_keeps_its_accents(self):
+        if lexicon._simplemma is None:
+            self.skipTest("simplemma is not installed in this environment")
+        with TemporaryDirectory() as d:
+            path = os.path.join(d, "lex.db")
+            _norm_fixture(path)
+            first = lexicon.lookup("μῆνιν", lang="greek", path=path)["entries"][0]
+            self.assertEqual((first["headword"], first["matched_by"]),
+                             ("μῆνις", "lemma"))
+            aei = lexicon.lookup("ἄειδε", lang="greek", path=path)["entries"][0]
+            self.assertEqual((aei["headword"], aei["matched_by"]),
+                             ("ἀείδω", "lemma"))
+
+    def test_grammar_entries_carry_matched_by_and_no_cross_ref(self):
+        with TemporaryDirectory() as d:
+            path = os.path.join(d, "lex.db")
+            _fixture(path)
+            out = lexicon.lookup("§212", area="grammar", path=path)
+        self.assertEqual(out["entries"][0]["matched_by"], "exact")
+        self.assertNotIn("cross_ref", out["entries"][0])
+
+    def test_endpoint_serves_matched_by_and_cross_ref(self):
+        from fastapi import HTTPException  # noqa: F401
+        from app import main
+        with TemporaryDirectory() as d:
+            config.LEXICON_DB = os.path.join(d, "lex.db")
+            _norm_fixture(config.LEXICON_DB)
+            out = main.v1_lexicon(q="quidve", lang="latin", area="dict",
+                                  view="student", limit=10)
+        entry = out["entries"][0]
+        self.assertEqual((entry["headword"], entry["matched_by"]),
+                         ("quid", "enclitic"))
+        self.assertEqual(entry["cross_ref"]["headword"], "quis")
+        self.assertEqual(entry["gloss"], "v. 1. quis.")
 
 
 if __name__ == "__main__":

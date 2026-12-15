@@ -71,22 +71,26 @@ test("apply registers the charter, the pre-step hook and the stream hook", () =>
 
 // ── charter ──────────────────────────────────────────────────────────────────
 
-test("the charter keeps thirteen rules and the locator requirement", () => {
+test("the charter keeps fifteen rules and the locator requirement", () => {
   const lines = charterText().split("\n");
-  assert.equal(lines.length, 17, "intro + 规则： + 13 rules + 2 stage lines");
-  for (let i = 1; i <= 13; i += 1) {
+  assert.equal(lines.length, 19, "intro + 规则： + 15 rules + 2 stage lines");
+  for (let i = 1; i <= 15; i += 1) {
     assert.ok(lines.some((l) => l.startsWith(i + ") ")), "missing rule " + i);
   }
   const rule = (n) => lines.find((l) => l.startsWith(n + ") "));
   assert.equal(rule(11),
-    "11) 问题与 rubric 同粒度：只问一件事就只给一个评分点；socratic_step 返回 warnings 时必须先把 rubric 或问题改对，再继续问。单 token 题用 asked 的 expected（`A|B` 表示任一可接受）；answer 不接受临时改 rubric。");
+    "11) 问题与 rubric 同粒度：只问一件事就只给一个评分点，rubric 分点用「；」不要用「/」；socratic_step 返回 warnings 时必须先按提示改好 rubric/expected 并重发 asked（WAIT 阶段也接受 asked），再继续问——不要先去读 sidecar 源码，更不要直接改 state.db 或用 pwsh 绕过工具。单 token 题用 asked 的 expected（`A|B` 表示任一可接受，给 2–4 个常见同义表述或语序变体）；answer 不接受临时改 rubric。");
   assert.equal(rule(12),
     "12) 教学工具返回 404 时（会话可能被续接/重启）：上下文里有旧的教学 session_id 就带上它重试 socratic_state/socratic_step；否则重建会话，并先回应学生最后一条（他若已作答，先回应对错），不要静默改问别的。");
   assert.equal(rule(13),
     "13) 迁移题（TRANSFER 阶段）也要先用 asked 记录问题与 rubric，再等回答。");
+  assert.equal(rule(14),
+    "14) 生词先释义：讲解新文本时按课程块的顺序先过词义——每个首次出现的实词先给「词形 → 词元 + 中文义（词性/简注）」，再讲性数格/句法；只报性数格/句法而不给词义视为讲解不完整。课内词表/词义表已有的先用；其余用 lexicon_lookup 查词形（可带长音符、变格形、-que/-ve/-ne 结尾），gloss 仅为参见条目时看 cross_ref 或再查其 headword；查不到就说「词条未收」，再给书注或上下文义，不得编造释义。");
+  assert.equal(rule(15),
+    "15) 词义与词形断言当场核对：学生只答对结构但词义说错（如把 tenuēre 说成“建立”）必须当场纠正，迁移题也一样；讲解词义不要用“因……而……”这类占位式释义充当最终义；自己讲性数格/一致关系前先对照课内资料或 lexicon_lookup，并与自己前面已确认的结论保持一致。");
   const all = charterText();
   for (const needle of ["L4", "kb_search", "answer_key", "locator", "socratic_init", "LEARN",
-    "REVIEW", "warnings", "TRANSFER", "404"]) {
+    "REVIEW", "warnings", "TRANSFER", "404", "lexicon_lookup", "cross_ref", "生词先释义"]) {
     assert.ok(all.includes(needle), "charter lost " + needle);
   }
 });

@@ -74,6 +74,17 @@ export function lessonText(lesson) {
     .map((v) => (v && v.gloss ? v.headword + "（" + v.gloss + "）" : v && v.headword))
     .filter(Boolean);
   if (vocab.length) lines.push("新词（先过一遍）：" + vocab.join("、"));
+  // Passage-wide glossary: authored Chinese meanings for every content word,
+  // so the tutor can give the meaning before morphology/syntax (D9). Kept
+  // compact because the block is injected at the first step of every turn.
+  const glosses = (lesson.glosses || [])
+    .map((g) => (g && g.headword && g.gloss ? g.headword + "=" + g.gloss : ""))
+    .filter(Boolean);
+  lines.push(glosses.length
+    ? "词义表（按词元；先给词义再讲形态/句法；表外生词用 lexicon_lookup 查词形，查不到就明说词条未收）："
+      + glosses.join(" | ")
+    : "生词讲解：先给词义再讲形态/句法；词表外生词用 lexicon_lookup 查词形（可带长音符/变格形），"
+      + "查不到就明说词条未收，不得编造释义。");
   const grammar = (lesson.grammar || []).slice(0, 5)
     .map((g) => (g && g.section ? g.section + (g.note ? "（" + g.note + "）" : "") : ""))
     .filter(Boolean);
@@ -83,7 +94,8 @@ export function lessonText(lesson) {
   const questions = (lesson.questions || []).slice(0, 5)
     .map((q, i) => (q && q.q ? (i + 1) + ". " + q.q : "")).filter(Boolean);
   if (questions.length) lines.push("问题：\n" + questions.join("\n"));
-  lines.push("LEARN 顺序：① 逐个新词给释义 → ② 讲本课语法/句法 → ③ 带学习者逐句做全文释义"
+  lines.push("LEARN 顺序：① 先逐个新词给释义（词义表里的先用，表外的用 lexicon_lookup 查）"
+    + " → ② 讲本课语法/句法 → ③ 给 worked example 或带学习者逐句释义"
     + "（以页图原文为准，练习前不要一次性给整段参考译文）；讲完请他用自己的话回讲。");
   lines.push("用 curriculum_lesson 可重读本课；状态推进走 socratic_step；事实断言必须带页图 locator。");
   return lines.join("\n");

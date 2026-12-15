@@ -5,7 +5,7 @@
 | 实现 | `sidecar/app/lexical.py`、`GET /v1/grep`、`GET /v1/lemma` |
 | v1 | grep 可用（页级引用）；lemma 不可用 |
 | v2 | grep + lemma（干净文本，locator/URL 引用） |
-| 可选依赖 | `simplemma>=2.0`；缺失时用后缀词干降级 |
+| 依赖 | `simplemma>=2.0` 自 sidecar **0.3.6** 起为核心依赖（原先可选 `[lemma]`）；缺失时仍回退后缀词干 |
 | 测试 | sidecar **240**（新增 18：13 词法 + 5 融合） |
 | inflected 评估 | FTS 0.083、grep 0.000、lemma 0.917（无 simplemma）/ **1.000**（simplemma）R@5 |
 
@@ -56,7 +56,7 @@ GET /v1/lemma?q=&view=&limit=&source=&lang=&book=&document_id=&section=
   - 简单词干：希腊/拉丁常见变格后缀剥离 + 前 4 字符。
 - chunk 侧缓存所有词的 lemma 集合；按 IDF 加权覆盖率排序，`min_coverage=0.5`。
 - 规模保护：`SOCRATIC_LEMMA_SCAN`（默认 50000）截断，响应带 `truncated`。
-- `simplemma` 未安装时仍可工作，但希腊/拉丁 irregular 形式会漏。
+- `simplemma` 未安装时仍可工作，但希腊/拉丁 irregular 形式会漏；0.3.6 起它已随 sidecar 默认安装。
 
 ## 4. 实测
 
@@ -76,10 +76,10 @@ GET /v1/lemma?q=&view=&limit=&source=&lang=&book=&document_id=&section=
 复现：
 
 ```powershell
-# 降级词干
+# 默认安装（0.3.6 起带 simplemma）
 python scripts/eval_lexical.py --db data/public.db
 
-# 有 simplemma
+# 强制降级词干（验证无 simplemma 的路径）
 $env:PYTHONPATH="D:\Guo-Code\temp\nlp_libs"
 python scripts/eval_lexical.py --db data/public.db
 ```

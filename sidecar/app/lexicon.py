@@ -2,8 +2,13 @@
 
 Two lookup shapes, both exact rather than vector:
 
-  * dictionary — form → lemma → headword row → the entry's sense chunks
-    (`stream=definition`, one chunk per TEI `<sense>`, grouped by `entry_id`);
+  * dictionary — form → normalized key → headword row → the entry's sense
+    chunks (`stream=definition`, one chunk per TEI `<sense>`, grouped by
+    `entry_id`). A surface form is normalized in fixed stages, and every entry
+    says which stage matched (`matched_by`): the raw headword, the folded
+    lowercase form (with Latin J/I spellings), a simplemma lemma of the folded
+    form, an enclitic-stripped stem, or a common-ending candidate. A pure
+    cross-reference entry also carries a one-hop `cross_ref`.
   * grammar    — `§N` → the section chunk (`stream=paradigm` or `text`).
 
 An entry is served two ways: the legacy `definition` string (all sense chunks
@@ -24,7 +29,12 @@ import re
 import sqlite3
 import threading
 
-from . import citation_policy, config, lexical, locators
+from . import citation_policy, config, locators, textutil
+
+try:                                    # optional: pip install simplemma
+    import simplemma as _simplemma
+except Exception:                       # pragma: no cover - depends on install
+    _simplemma = None
 
 #: document kind by lexicon area; the policy resolves kinds to logical sources
 AREA_KIND = {"dict": "dictionary", "grammar": "grammar"}
@@ -112,15 +122,34 @@ def _tables(con, db):
 
 
 def lemmas(form, lang=None):
-    """Lookup keys for a surface form: the form itself plus lemma candidates."""
-    keys = [str(form or "").strip()]
-    try:
-        for key in lexical._lemma_keys(str(form or ""), lang):
-            if key and key not in keys:
-                keys.append(key)
-    except Exception:                     # simplemma absent or a bad language
-        pass
-    return [k for k in keys if k]
+    """Dictionary lookup keys for a surface form, in match-key order.
+
+    The old helper mixed retrieval keys into the dictionary index; its
+    4-character stems were what turned `Mūsa` into `mus` and `deum` into `de`
+    (the retrieval channel in `lexical._lemma_keys` keeps them). Here the keys
+    follow `lookup`: raw form, folded lowercase form, Latin J/I spellings,
+    simplemma lemmas of the folded form and the common-ending candidates.
+    """
+    raw = str(form or "").strip()
+    if not raw:
+        return []
+    folded = _fold(raw)
+    language = _match_language(raw, lang)
+    keys = [raw, folded]
+    if language == "latin":
+        keys += _j_variants(folded)
+    for lemma in _lemma_forms(folded, raw, language):
+        base = _fold(lemma)
+        keys.append(base)
+        if language == "latin":
+            keys += _j_variants(base)
+        elif lemma.lower() != base:
+            keys.append(lemma.lower())
+    if language == "latin":
+        for key in _candidate_keys(folded):
+            keys.append(key)
+            keys += _j_variants(key)
+    return list(dict.fromkeys(k for k in keys if k))
 
 
 def _row_get(row, key, default=None):
@@ -308,7 +337,21 @@ def _trim_gloss(body, limit=GLOSS_MAX):
     return text
 
 
-def _entry_gloss(glosses):
+def _gloss_line(body, headword=""):
+    """One-line gloss: a pure see-reference is kept whole, anything else trimmed.
+
+    `_trim_gloss` cuts at the first citation marker and `_CITE` includes `v.`,
+    which used to turn `ae, v. 1. Tros, A.` into just `ae`. Pure cross-reference
+    glosses are therefore kept verbatim (still bounded by `GLOSS_MAX`) so the
+    card reads where the entry points and `cross_ref` can be derived from it.
+    """
+    text = _norm_space(body)
+    if _cross_ref_target(text, headword):
+        return text.strip(" ,;:—–-")[:GLOSS_MAX]
+    return _trim_gloss(body) or body[:GLOSS_MAX]
+
+
+def _entry_gloss(glosses, headword=""):
     """The first gloss that reads like a definition, for the card's first line.
 
     A L&S entry often opens with a grammar note ("gen. plur. armūm, Pac. ap.
@@ -338,10 +381,10 @@ def _entry_gloss(glosses):
             continue
         if len(words) < 2 or not re.search(r"[a-z]", low):
             continue
-        return _trim_gloss(body) or body[:GLOSS_MAX], source
+        return _gloss_line(body, headword), source
     if not best:
         return None, "none"
-    return _trim_gloss(best[0]) or best[0][:GLOSS_MAX], best[1]
+    return _gloss_line(best[0], headword), best[1]
 
 
 def _examples(raw):
@@ -453,7 +496,7 @@ def _row_entry(con, db, row, area, entry_offset=0, entry_limit=None,
         gloss = _norm_space(loc.get("title")) or None
         gloss_source = "title" if gloss else "none"
     else:
-        gloss, gloss_source = _entry_gloss(glosses)
+        gloss, gloss_source = _entry_gloss(glosses, row["headword"])
     entry["gloss"] = gloss
     entry["gloss_source"] = gloss_source
     entry["senses"] = senses
@@ -494,54 +537,479 @@ def _cite(entry, doc=None):
     }
 
 
-def _headword_rows(con, db, keys, lang, limit):
-    """Headword rows, one indexed equality per column and per key.
+#: Latin endings that identify an inflected form and the citation form they
+#: usually point at (`oris` → `ora`, `latio` → `latium`). Checked in order.
+_CANDIDATES = (("is", "a"), ("o", "um"), ("ae", "a"), ("am", "a"),
+               ("as", "a"), ("os", "us"))
+#: Enclitics; the suffixes do not overlap, so a form is stripped once.
+_ENCLITICS = ("que", "ve", "ne")
+#: Words that merely end in a clitic-like syllable and must not be stripped:
+#: `denique` is not `deni` + `-que`, `sine` is not `si` + `-ne`, `agone` is
+#: not `ago` + `-ne`. Most short ones are already blocked by the stem-length
+#: guard; these are the ones with a real 4+ letter stem (and the adverbs
+#: `interne`/`superne`/`inferne`, whose stems are prepositions).
+_ENCLITIC_WORDS = frozenset("""
+    usque undique utique denique itaque plerique quisque quidque quaeque
+    quodque cuiusque quibusque quicumque quaecumque quocumque quacumque
+    quibuscumque utcumque quousque quoadusque quandocumque quandoque
+    quomodocumque sine bene omne mane fine pane cane sane plane plene digne
+    regne signe cygne ligne agone pone tene sperne sterne cerne discerne
+    interne superne inferne externe anne nonne nave grave breve leve suave
+    salve solve volve valve
+""".split())
+_VOWELS = "aeiouy"
+_GREEK = re.compile(r"[\u0370-\u03ff\u1f00-\u1fff]")
 
-    The original `lower(headword) OR lower(lemma)` predicate scans all ~220k
+
+def _fold(value):
+    """Case- and accent-insensitive key (`Mūsa` and `musa` → `musa`)."""
+    return textutil.fold_diacritics(str(value or "")).lower()
+
+
+def _match_language(form, lang):
+    """The language a dictionary form is treated as: "latin" or "greek"."""
+    if lang in ("latin", "greek"):
+        return lang
+    if lang:                            # an explicit other language: no Latin/Greek logic
+        return ""
+    return "greek" if _GREEK.search(str(form or "")) else "latin"
+
+
+def _j_variants(key):
+    """Alternative J/I spellings of a folded Latin key, in lookup order.
+
+    L&S prints consonantal i as `j` (`Juno`, `Juppiter`, `Jovis`, `jam`,
+    `ejus`, `major`); modern editions and the lesson texts print `Iūnō`,
+    `Iuppiter`, `Iovis`, `iam`, `eius`, `maior`. Leading i/j is swapped, j is
+    read back as i, consonantal i between vowels becomes j, and i before u
+    after a consonant becomes j (`coniunx`, `iniuria`). That last rule also
+    over-generates for words like `Iulius` (`juljus`) and `iudicium`
+    (`judicjum`), which is why the real spellings are tried first.
+    """
+    if not key:
+        return []
+    out = []
+    if key[0] == "i" and len(key) > 1 and key[1] in _VOWELS:
+        out.append("j" + key[1:])
+    if "j" in key:
+        out.append(key.replace("j", "i"))
+    between = list(key)
+    for i in range(1, len(key) - 1):
+        if key[i] == "i" and key[i - 1] in _VOWELS and key[i + 1] in _VOWELS:
+            between[i] = "j"
+    if "".join(between) != key:
+        out.append("".join(between))
+    after = list(key)
+    for i in range(1, len(key) - 1):
+        if key[i] == "i" and key[i - 1] not in _VOWELS and key[i + 1] == "u":
+            after[i] = "j"
+    if "".join(after) != key:
+        out.append("".join(after))
+    return [variant for variant in dict.fromkeys(out)
+            if variant and variant != key]
+
+
+def _candidate_keys(folded):
+    """Citation-form guesses from common Latin endings (folded lowercase)."""
+    out = []
+    for suffix, ending in _CANDIDATES:
+        if folded.endswith(suffix):
+            stem = folded[:-len(suffix)]
+            if len(stem) >= 2:
+                key = stem + ending
+                if key not in out:
+                    out.append(key)
+    return out
+
+
+def _enclitic_stems(folded):
+    """Folded stems left after stripping -que / -ve / -ne (stem ≥ 4 chars)."""
+    if folded in _ENCLITIC_WORDS:
+        return []
+    out = []
+    for suffix in _ENCLITICS:
+        if folded.endswith(suffix):
+            stem = folded[:-len(suffix)]
+            if len(stem) >= 4 and stem not in out:
+                out.append(stem)
+    return out
+
+
+def _lemma_forms(folded, raw, language):
+    """simplemma lemmas for a query, in lookup order.
+
+    Latin (`la`) wants lowercase without macrons, so only the folded form is
+    lemmatized (`canō` → `cano` → `canus`, `Sāturnia` → `saturnia` →
+    `Saturnius`). Greek (`grc`) wants its accents: the folded form still finds
+    some lemmas, the lowercased original finds the rest (`μῆνιν` → `μῆνις`,
+    `ἀνδρός` → `ἀνήρ`), so both are tried, accents first.
+    """
+    if _simplemma is None or language not in ("latin", "greek"):
+        return []
+    code = "grc" if language == "greek" else "la"
+    sources = [folded]
+    if language == "greek":
+        low = str(raw or "").strip().lower()
+        if low and low != folded:
+            sources.insert(0, low)
+    out = []
+    for source in sources:
+        try:
+            lemma = _simplemma.lemmatize(source, lang=code)
+        except Exception:               # a bad language or model must not break lookup
+            continue
+        if lemma and str(lemma) not in out:
+            out.append(str(lemma))
+    return out
+
+
+def _lemma_query_keys(lemmas, language):
+    """`lower(headword)` keys for each lemma, with Latin J/I spellings."""
+    keys = []
+    for lemma in lemmas:
+        base = _fold(lemma)
+        candidates = [base]
+        if language == "latin":
+            candidates += _j_variants(base)
+        else:
+            plain = lemma.lower()
+            if plain != base:
+                candidates.append(plain)
+        for key in candidates:
+            if key and key not in keys:
+                keys.append(key)
+    return keys
+
+
+#: Cross-reference glosses. The target after `v.`/`from` is a citation form;
+#: everything around it has to read like morphology or a reference tail, or
+#: the gloss is a definition that merely mentions a word and is left alone.
+_XREF_WORD = ("[A-Za-z\u00c0-\u024f\u0370-\u03ff\u1f00-\u1fff\u1e00-\u1eff]+")
+_XREF_V = re.compile(
+    r"(?<![A-Za-z])[vV]\.\s+(?:(?:[IVXLC]+|\d+)\s*\.?\s+)?(%s)(.*)$" % _XREF_WORD,
+    re.IGNORECASE)
+_XREF_FROM = re.compile(
+    r"\bfrom\s+(?:(?:[IVXLC]+|\d+)\s*\.?\s+)?(%s)(.*)$" % _XREF_WORD,
+    re.IGNORECASE)
+#: Morphology abbreviations and pointer words that may surround a target.
+_XREF_WORDS = frozenset("""
+    a ae am as e em es i is o os u um us arum orum ibus ii iis onis entis
+    antis atis itis ntis ns nt ans ens pl sing nom gen dat acc abl voc
+    adv advv conj prep interj subst adj pron num part partic p pp pa perf sup
+    act pass dep neutr tr intr freq inch inchoat sync contr etc and or for q v
+    cf id ib sq foll art preced word words the under sub to of from better
+    also more properly as in by with form forms used only sometimes later late
+    old poet plur imp ind subj opt inf ger supine new first second third fourth
+    fifth latin greek roman epic comic rare rarely usually chiefly mostly esp
+    especially same name noun verb adjective adverb participle gerund gerundive
+    passive active deponent neuter feminine masculine common plural singular
+    case stem root kindred cognate compare see fin init med loc dim sc
+    rib edd sch schol comm vahl weil lips wagner heyne conington nettleship
+    serv
+""".split())
+#: Tokens after `v.` that mean it is the verb abbreviation (`v. n.`, `v. a.`,
+#: `v. freq.`) or an English pointer (`v. the foll.`), not a citation form.
+#: Latin words (`ab`, `ad`, `de`, `ex`, `quis`, `ago`, …) are deliberately
+#: absent: `prep.=ab, v. ab.` is a real cross-reference.
+_XREF_TARGET_SKIP = frozenset("""
+    a an the this that these those his her its their our your my one two any
+    all some such other same and or but nor for to of from with by as in on at
+    it he she they we you i n m f c s x l q v cf id ib sq etc foll art preced
+    word words below above under sub infra supra ante post see compare
+    part partic p pp pa perf sup act pass dep neutr tr intr freq inch inchoat
+    sync contr adv advv conj prep interj subst adj pron num plur sing nom gen
+    dat acc abl voc imp ind subj opt inf ger supine new first second third
+    fourth fifth name noun verb adjective adverb participle gerund gerundive
+    passive active deponent neuter feminine masculine common plural singular
+    case stem root kindred cognate properly better also more only sometimes
+    usually rarely chiefly mostly esp especially
+""".split())
+_ROMAN = frozenset("""
+    i ii iii iv v vi vii viii ix x xi xii xiii xiv xv xvi xvii xviii xix xx
+    xxi xxii
+""".split())
+
+
+def _xref_tokens(text):
+    return re.findall(_XREF_WORD, text or "")
+
+
+def _xref_token_ok(token, allowed, headword=""):
+    """Whether a gloss token can belong to a cross-reference note."""
+    if len(token) <= 2:
+        return True
+    low = token.lower()
+    if low in allowed:
+        return True
+    if any(ord(ch) > 127 for ch in token):      # accented Latin / Greek word
+        return True
+    if token[0].isupper():                      # name, author, title, Roman numeral
+        return True
+    if headword and low in headword:            # the headword's own stem
+        return True
+    return False
+
+
+def _xref_prefix_ok(prefix, headword=""):
+    """The text before `v.`/`from`: morphology notes only, never a definition."""
+    return all(_xref_token_ok(token, _XREF_WORDS, headword)
+               for token in _xref_tokens(prefix))
+
+
+def _xref_rest_ok(rest):
+    """The text after the target: a reference tail, not the sense's wording."""
+    previous = ""
+    for token in _xref_tokens(rest):
+        low = token.lower()
+        if (len(token) <= 2 or low in _XREF_WORDS or token[0].isupper()
+                or any(ord(ch) > 127 for ch in token)):
+            previous = low
+            continue
+        # `v. X, and from Y`, `v. X; v. Y`, `v. X, q. v.`: another citation
+        # form right after a pointer is part of the reference, not a gloss.
+        if previous in ("from", "v", "cf", "q"):
+            previous = low
+            continue
+        return False
+    return True
+
+
+def _xref_target_ok(target):
+    low = target.lower()
+    if len(target) < 2 or low in _XREF_TARGET_SKIP or low in _ROMAN:
+        return False
+    return True
+
+
+def _cross_ref_target(gloss, headword=""):
+    """The citation form a pure cross-reference gloss points at, else None.
+
+    Only a gloss that is entirely a see-reference qualifies: `v. 1. quis.`,
+    `ae, v. 1. Tros, A.`, `Sātur-nĭus, ii, v. Saturnus, A.`, `a, um, Part.,
+    from laedo.`, `Part. and P. a., from doleo.` — morphology notes plus a
+    `v.`/`from` pointer. A definition that merely mentions a word
+    (`v. n. cado, to fall…`, `a legal assistant, … v. advoco fin.`) is left
+    alone: `v.` there is the verb abbreviation or a trailing aside.
+    """
+    text = _norm_space(gloss)
+    if not text or len(text) > 160:
+        return None
+    for pattern in (_XREF_V, _XREF_FROM):
+        for match in pattern.finditer(text):
+            prefix = text[:match.start()]
+            if prefix.rstrip().endswith(("s.", "S.")):
+                continue                 # `s. v. X` is "sub voce X", not "see X"
+            target, rest = match.group(1), match.group(2)
+            if not _xref_target_ok(target):
+                continue
+            if not _xref_prefix_ok(prefix, headword):
+                continue
+            if not _xref_rest_ok(rest):
+                continue
+            return target
+    return None
+
+
+def _same_entry(a, b):
+    """Whether two entry dicts are the same row (by entry id, else identity)."""
+    if a.get("entry_id") is not None and b.get("entry_id") is not None:
+        return a["entry_id"] == b["entry_id"]
+    return ((a.get("headword"), a.get("homonym"), a.get("source"))
+            == (b.get("headword"), b.get("homonym"), b.get("source")))
+
+
+def _cross_ref_for(con, db, entry, lang, depth=0):
+    """Resolve one hop of a pure cross-reference; returns a dict or None.
+
+    The target is normalized with the same stages as the main query (so
+    `v. Iūnō` finds `Juno`, `v. 1. Tros` finds `Tros`). The target entry is
+    built without cross-reference resolution and the depth guard refuses a
+    second hop, so a `v. A` → `v. B` chain stays one hop and a self-reference
+    (`v. <own headword>`) cannot recurse.
+    """
+    if depth > 0 or not entry.get("gloss"):
+        return None
+    target = _cross_ref_target(entry["gloss"], entry.get("headword") or "")
+    if not target:
+        return None
+    target_fold = _fold(target)
+    self_seen = False
+    for row, _matched_by in _dict_matches(con, db, target, lang, 3):
+        other = _row_entry(con, db, row, "dict")
+        if other is None:
+            continue
+        if _same_entry(entry, other):
+            self_seen = True
+            continue
+        if self_seen and _fold(other.get("headword")) != target_fold:
+            # after a self-reference only another homonym of the target
+            # spelling is the target, never a candidate pulled in by the
+            # later matching stages
+            continue
+        return {"headword": other["headword"],
+                "gloss": other.get("gloss") or ""}
+    return None
+
+
+def _row_identity(row):
+    """Dedupe key: entries are entries; alias headwords share `entry_id`."""
+    entry_id = _row_get(row, "entry_id")
+    if entry_id is not None:
+        return ("entry", entry_id)
+    return ("row", row["lang"], row["headword"], row["pos"], row["homonym"])
+
+
+def _fetch_rows(con, db, column, value, lang, cap, index=None):
+    """Rows where `column = value`, capped, exact-case spelling first.
+
+    The original `lower(headword) OR lower(lemma)` predicate scanned all ~220k
     rows on every call (~30–50 ms on the real lexicon). Equality predicates let
     each column use its own index, and `INDEXED BY` names the index so SQLite
-    does not pick its default `lang`-only scan on the lemma index. The
-    case-insensitive pass is a real fallback: it runs only when the exact pass
-    finds nothing and the expression indexes exist.
+    does not pick its default `lang`-only scan on the lemma index.
+
+    A row whose spelling equals the lookup key comes before case variants:
+    `ora` (the common noun) before `Ora` (the proper name), `mus` before `Mus`.
+    """
+    indexes = _schema(con, db)["indexes"]
+    hint = (" INDEXED BY %s" % index) if index in indexes else ""
+    sql = "SELECT * FROM lexicon_headwords%s WHERE %s = ?" % (hint, column)
+    params = [value]
+    if lang:
+        sql += " AND lang = ?"
+        params.append(lang)
+    sql += " ORDER BY (headword = ?) DESC, headword, homonym LIMIT ?"
+    params.extend([value, cap])
+    return con.execute(sql, params).fetchall()
+
+
+def _headword_rows(con, db, keys, lang, limit):
+    """Grammar rows for ordered keys, with `matched_by`, capped and deduped.
+
+    Exact `headword`/`lemma` equality first; the case-insensitive pass is a
+    real fallback and runs only when the exact pass found nothing and the
+    expression indexes exist.
     """
     cap = max(1, min(int(limit), 50))
-    indexes = _schema(con, db)["indexes"]
     rows = []
     seen = set()
 
-    def fetch(column, value, index=None):
-        hint = (" INDEXED BY %s" % index) if index in indexes else ""
-        sql = "SELECT * FROM lexicon_headwords%s WHERE %s = ?" % (hint, column)
-        params = [value]
-        if lang:
-            sql += " AND lang = ?"
-            params.append(lang)
-        sql += " ORDER BY headword LIMIT ?"
-        return con.execute(sql, params + [cap]).fetchall()
-
-    def add(new):
+    def add(new, matched_by):
         for row in new:
-            # alias headwords ("§212" and "smythp=212") point at the same
-            # entry chunk, so dedupe by entry_id when the row carries one.
-            entry_id = _row_get(row, "entry_id")
-            key = (("entry", entry_id) if entry_id is not None
-                   else ("row", row["lang"], row["headword"], row["pos"],
-                         row["homonym"]))
-            if key not in seen and len(rows) < cap:
+            if len(rows) >= cap:
+                return
+            key = _row_identity(row)
+            if key not in seen:
                 seen.add(key)
-                rows.append(row)
+                rows.append((row, matched_by))
 
     for key in keys:
-        add(fetch("headword", key))
+        add(_fetch_rows(con, db, "headword", key, lang, cap), "exact")
     if len(rows) < cap:
         for key in keys:
-            add(fetch("lemma", key, "idx_lex_lemma"))
+            add(_fetch_rows(con, db, "lemma", key, lang, cap, "idx_lex_lemma"),
+                "exact")
     if not rows:
         for key in keys:
-            add(fetch("lower(headword)", key.lower(), "idx_lex_lower_head"))
+            add(_fetch_rows(con, db, "lower(headword)", key.lower(), lang, cap,
+                            "idx_lex_lower_head"), "folded")
         if len(rows) < cap:
             for key in keys:
-                add(fetch("lower(lemma)", key.lower(), "idx_lex_lower_lemma"))
+                add(_fetch_rows(con, db, "lower(lemma)", key.lower(), lang, cap,
+                                "idx_lex_lower_lemma"), "folded")
+    return rows
+
+
+def _dict_matches(con, db, form, lang, limit):
+    """Dictionary rows in match-key order, each tagged with `matched_by`.
+
+    Stages, in order: exact headword; folded/lowercased headword (plus Latin
+    J/I spellings); simplemma lemma of the folded form; enclitic-stripped stem
+    (only when the first three found nothing); common-ending candidates.
+    Rows are deduped by entry and capped, so a candidate only appears after
+    the lemma it competes with (`oris` → `auris`, then `ora`).
+    """
+    cap = max(1, min(int(limit), 50))
+    raw = str(form or "").strip()
+    folded = _fold(raw)
+    language = _match_language(raw, lang)
+    latin = language == "latin"
+    rows = []
+    seen = set()
+
+    def add(new, matched_by):
+        for row in new:
+            if len(rows) >= cap:
+                return
+            key = _row_identity(row)
+            if key not in seen:
+                seen.add(key)
+                rows.append((row, matched_by))
+
+    def lower_head(keys, matched_by):
+        for key in keys:
+            if len(rows) >= cap:
+                return
+            add(_fetch_rows(con, db, "lower(headword)", key, lang, cap,
+                            "idx_lex_lower_head"), matched_by)
+
+    def lemma_stage(base, raw_form, matched_by):
+        if len(rows) >= cap:
+            return
+        keys = _lemma_query_keys(_lemma_forms(base, raw_form, language),
+                                 language)
+        if not keys:
+            return
+        before = len(rows)
+        lower_head(keys, matched_by)
+        if len(rows) == before:
+            # A dictionary can spell a variant as the headword and keep the
+            # citation form in `lemma`; the expression index keeps this cheap.
+            for key in keys:
+                if len(rows) >= cap:
+                    return
+                add(_fetch_rows(con, db, "lower(lemma)", key, lang, cap,
+                                "idx_lex_lower_lemma"), matched_by)
+
+    # 1. the raw form, exactly (Greek with accents, or an exact Latin entry)
+    if raw:
+        add(_fetch_rows(con, db, "headword", raw, lang, cap), "exact")
+
+    # 2. folded + lowercased, then Latin J/I spellings
+    if len(rows) < cap and folded:
+        add(_fetch_rows(con, db, "lower(headword)", folded, lang, cap,
+                        "idx_lex_lower_head"), "folded")
+        if latin:
+            for variant in _j_variants(folded):
+                if len(rows) >= cap:
+                    break
+                add(_fetch_rows(con, db, "lower(headword)", variant, lang, cap,
+                                "idx_lex_lower_head"), "j_variant")
+
+    # 3. simplemma lemma of the folded form
+    if len(rows) < cap and folded:
+        lemma_stage(folded, raw, "lemma")
+
+    # 4. enclitics: only when 1–3 found nothing, then 2–3 again on the stem
+    if not rows and latin and folded:
+        for stem in _enclitic_stems(folded):
+            add(_fetch_rows(con, db, "lower(headword)", stem, lang, cap,
+                            "idx_lex_lower_head"), "enclitic")
+            for variant in _j_variants(stem):
+                if len(rows) >= cap:
+                    break
+                add(_fetch_rows(con, db, "lower(headword)", variant, lang, cap,
+                                "idx_lex_lower_head"), "enclitic")
+            lemma_stage(stem, stem, "enclitic")
+            if rows:
+                break
+
+    # 5. morphological candidates, after the lemma stage
+    if latin and folded and len(rows) < cap:
+        for key in _candidate_keys(folded):
+            lower_head([key] + _j_variants(key), "candidate")
+            if len(rows) >= cap:
+                break
+
     return rows
 
 
@@ -588,6 +1056,13 @@ def lookup(form, lang=None, area="dict", view="student", limit=10, path=None,
     `examples=True` adds the entry's `<cit>` examples when the database has
     them. Readers should prefer `senses` + `gloss`: the joined `definition`
     loses the sense boundaries a learner needs.
+
+    Every entry carries `matched_by` ("exact", "folded", "j_variant", "lemma",
+    "enclitic" or "candidate"): which normalization stage found the headword.
+    A dictionary entry whose one-line gloss is purely a see-reference also
+    carries `cross_ref` — the target's `headword` and `gloss`, resolved one
+    hop with the same normalization (`laesō` → `laesus` → `laedo`); the
+    entry's own `gloss` is never replaced.
     """
     area = "grammar" if area == "grammar" else "dict"
     db = path or config.LEXICON_DB
@@ -606,17 +1081,18 @@ def lookup(form, lang=None, area="dict", view="student", limit=10, path=None,
         if "lexicon_headwords" not in _tables(con, db_path):
             out["reason"] = "no_table"
             return out
+        cap = max(1, min(int(limit), 50))
         if area == "dict":
-            keys, doc_filter = lemmas(form, lang), None
+            matches = _dict_matches(con, db_path, form, lang, cap)
+            doc_filter = None
         else:
             keys, doc_filter = _section_query(form)
-        cap = max(1, min(int(limit), 50))
-        fetch_limit = 50 if doc_filter else cap
-        rows = _headword_rows(con, db_path, keys, lang, fetch_limit)
+            fetch_limit = 50 if doc_filter else cap
+            matches = _headword_rows(con, db_path, keys, lang, fetch_limit)
         # Pinned document filters (`ag=212`) must be able to fall through to
         # their own document even when an earlier document's text coincides.
         seen = None if doc_filter else set()
-        for row in rows:
+        for row, matched_by in matches:
             entry = _row_entry(con, db_path, row, area, entry_offset, entry_limit,
                                sense_offset, sense_limit, sense_chars,
                                examples, examples_per_sense, seen)
@@ -625,6 +1101,11 @@ def lookup(form, lang=None, area="dict", view="student", limit=10, path=None,
                 continue
             if doc_filter and entry.get("document_id") != doc_filter:
                 continue
+            entry["matched_by"] = matched_by
+            if area == "dict":
+                cross = _cross_ref_for(con, db_path, entry, lang)
+                if cross:
+                    entry["cross_ref"] = cross
             out["entries"].append(entry)
             if len(out["entries"]) >= cap:
                 break

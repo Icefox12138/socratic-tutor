@@ -7,9 +7,11 @@ touching code:
     line → course → unit → lesson  (one JSON file per lesson)
 
 A lesson names a passage (source/book/page range), a vocabulary list (headwords
-resolved against the lexicon database when one is present), grammar references,
-a short background, one worked example, reading questions with their page
-anchors, and review-card seeds. See docs/CURRICULUM-SCHEMA.md for the contract.
+resolved against the lexicon database when one is present), an optional
+passage-wide glossary (`glosses`: headword → short Chinese gloss, no lexicon
+lookup), grammar references, a short background, one worked example, reading
+questions with their page anchors, and review-card seeds. See
+docs/CURRICULUM-SCHEMA.md for the contract.
 
 Loading is deliberately lenient at runtime and strict in the checker
 (scripts/curriculum_check.py): a malformed lesson is skipped, never fatal.
@@ -101,6 +103,26 @@ def validate(pack):
     grammar = pack.get("grammar", [])
     if not isinstance(grammar, list):
         errs.append("grammar must be a list")
+    # Optional passage-wide glossary for teaching: one short Chinese gloss per
+    # content word, in reading order. Unlike `vocab` it is NOT resolved against
+    # lexicon.db (it is the authored teaching meaning, and the block is injected
+    # every turn, so keep it small). Headwords must not repeat.
+    glosses = pack.get("glosses", [])
+    if not isinstance(glosses, list):
+        errs.append("glosses must be a list")
+    else:
+        seen = set()
+        for i, g in enumerate(glosses):
+            if not isinstance(g, dict) or not isinstance(g.get("headword"), str) \
+                    or not g["headword"].strip():
+                errs.append("glosses[%d].headword must be a non-empty string" % i)
+                continue
+            if not isinstance(g.get("gloss"), str) or not g["gloss"].strip():
+                errs.append("glosses[%d].gloss must be a non-empty string" % i)
+            key = g["headword"].strip().lower()
+            if key in seen:
+                errs.append("glosses[%d].headword duplicates %r" % (i, g["headword"]))
+            seen.add(key)
     return errs
 
 

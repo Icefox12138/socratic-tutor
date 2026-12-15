@@ -155,7 +155,22 @@ GET /v1/lexicon?q=&lang=&area=dict|grammar&view=&limit=&entry_offset=&entry_limi
                 &sense_offset=&sense_limit=&sense_chars=&examples=&examples_per_sense=
 ```
 
-- `area=dict`：`q` 是词形 → 先归并到词元，再按 `lexicon_headwords` 精确查表；
+- `area=dict`：`q` 是词形 → 先归并到词元，再按 `lexicon_headwords` 查表；
+  **词形归一（0.3.6 起，D9）**按以下顺序尝试，每个 entry 带 `matched_by` 说明命中方式：
+  1. 原始输入精确 `headword`（保证带重音的希腊词可直接查）；
+  2. 折叠变音 + 小写后查 `lower(headword)`（`nūmine`→`numine`、`Mūsa`→`musa`、`Troiae`→`troiae`）；
+     拉丁词再试 J/I 互换（`Iūnō`→`Juno`、`Iuppiter`→`Juppiter`）；
+  3. 对**折叠后**形式跑 `simplemma`（`la`/`grc`）得到词元再查（`numine`→`numen`、`fateri`→…）；
+     拉丁词元同样试 J/I；
+  4. 以上都无结果时，剥后附词 `-que` / `-ve` / `-ne` 再走 2–3（`virumque`→`vir`、`quidve`→`quid`、
+     `tantaene`→`tantus`）；
+  5. 形态候选兜底（`matched_by:"candidate"`，排在词元结果之后）：`-is`→`stem+a`（`oris`→`ora`）、
+     `-o`→`stem+um`（`latio`→`latium`）、`-ae`/`-am`/`-as`→`stem+a`、`-os`→`stem+us`；
+  不再用「后缀剥离 + 取前 4 字符」的检索词干做词条匹配（它会把 `Mūsa` 命中成 `mus`、
+     `colōnī` 命中成 `colo`、`deum` 命中成 `de`）。`simplemma` 自 0.3.6 起是核心依赖；
+  - **交叉引用**：若顶层 `gloss` 是纯参见条目（`v. 1. quis` / `, ae, v. 1. Tros, A.` /
+    `Part. and P. a., from doleo.`），条目带 `cross_ref: {headword, gloss}`（目标词条的一跳释义，
+    目标不存在则不带；不覆盖原 `gloss`）；
 - `area=grammar`：`q` 是 `§212` / `212`；A&G（拉丁）与 Smyth（希腊）**共用 § 编号**，
   裸 `§N` 返回两本书各自的节（各带自己的 citation/URL），前缀 `ag=212` / `smyth=212` /
   `smythp=2297` 指定一本（`smythp=` 是 Perseus 锚，与 §N 同号时作为别名去重）；
@@ -187,10 +202,10 @@ entry.senses_total / senses_truncated / next_sense_offset
   保留兼容**）；条目额外返回 `definition_offset` / `definition_total` /
   `definition_truncated` / `next_offset`，窗口到达结尾时 `truncated=false`；
 - 返回：`{query, area, lang, available, streams, entries:[{headword, lemma, pos,
-  homonym, entry_id, document_id, gloss, gloss_source, senses, senses_total,
-  senses_truncated, next_sense_offset, definition, definition_offset,
-  definition_total, definition_truncated, next_offset, locator, citation}],
-  duplicates_hidden, reason}`；
+  homonym, entry_id, document_id, gloss, gloss_source, matched_by, cross_ref?,
+  senses, senses_total, senses_truncated, next_sense_offset, definition,
+  definition_offset, definition_total, definition_truncated, next_offset,
+  locator, citation}], duplicates_hidden, reason}`；
 - 降级：没有 `lexicon.db` → `reason:"no_lexicon"`；查不到 → `"not_found"`；
 - **不做向量检索**：词条本身就是答案；`citation.tier` 为 A，`role` 为 `cite`。
 - 契约的设计依据与实测见 `review/D6-LEXICON-CONTRACT.md`。
@@ -199,7 +214,7 @@ entry.senses_total / senses_truncated / next_sense_offset
 
 ```
 GET /v1/curriculum -> {"lessons":[{"lesson_id","line","unit","lesson","title","passage","file"}]}
-GET /v1/curriculum/{lesson_id} -> 完整一课（vocab 解析结果，缺库时 entry:null；未知 id -> 404）
+GET /v1/curriculum/{lesson_id} -> 完整一课（vocab 解析结果，缺库时 entry:null；glosses 原样返回；未知 id -> 404）
 ```
 
 引擎**不发布课程**：`SOCRATIC_CURRICULUM` 指向一个装满 `*.json` 课程包的目录，
@@ -285,8 +300,11 @@ POST /v1/state/{session_id}/replay
   `A|B` 列出多个可接受答案（如 `词尾|-ō`），命中任一即 correct（v0.3.6）。
 - **评分键只在 `asked` 时设定**：`answer` 事件里带的 `rubric` / `expected` 会被忽略，
   若与状态里的不同会在响应 `warnings` 里说明（tutor 不能在看到学生答案后放宽评分键）。
-  `asked` 在 `ASK` / `HINT` / `TRANSFER` 三个阶段都允许，迁移题也要先 `asked` 记录问题与
-  rubric 再等回答（v0.3.6）。
+  `asked` 在 `ASK` / `WAIT` / `HINT` / `TRANSFER` 四个阶段都允许，迁移题也要先 `asked`
+  记录问题与 rubric 再等回答（v0.3.6）；**在 `WAIT` 里重发 `asked`** 用来在 `warnings`
+  之后修正问题/rubric/expected（不消耗尝试数，学生尚未作答），不必也不应该手改
+  `state.db`（D9：第三轮 dogfood 里 tutor 曾直接 `UPDATE state_events` + `replay` 绕过）。
+  `WAIT` 的 `allowed_events` 是 `answer / asked / hint_request / stop`。
 - `result` 字段保留给人工测试/宿主直接推进；插件的 `socratic_step` 工具不暴露它（判定由
   sidecar 做）。
 

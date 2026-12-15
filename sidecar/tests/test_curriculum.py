@@ -111,6 +111,28 @@ class TestCurriculum(unittest.TestCase):
                                 "expected": 1}])
         self.assertTrue(any("expected" in e for e in curriculum.validate(bad)))
 
+    def test_validation_accepts_glosses_and_catches_bad_ones(self):
+        ok = _pack(glosses=[{"headword": "arma", "gloss": "武器"},
+                            {"headword": "cano", "gloss": "歌唱"}])
+        self.assertEqual(curriculum.validate(ok), [])
+        bad = _pack(glosses=[{"headword": "", "gloss": "x"},
+                             {"headword": "arma", "gloss": ""},
+                             {"headword": "arma", "gloss": "武器"}])
+        joined = " | ".join(curriculum.validate(bad))
+        for needle in ("glosses[0].headword", "glosses[1].gloss", "duplicates"):
+            self.assertIn(needle, joined)
+        self.assertTrue(any("glosses must be a list" in e for e in
+                            curriculum.validate(_pack(glosses={"arma": "武器"}))))
+
+    def test_lesson_returns_glosses_without_lexicon_lookup(self):
+        d = self._dir_with({"a.json": _pack(glosses=[
+            {"headword": "arma", "gloss": "武器"},
+            {"headword": "cano", "gloss": "歌唱"}])})
+        config.CURRICULUM = d
+        out = curriculum.lesson("demo-lesson")
+        self.assertEqual([g["headword"] for g in out["glosses"]], ["arma", "cano"])
+        self.assertEqual(out["glosses"][0]["gloss"], "武器")
+
     def test_endpoints_serve_the_catalog_and_one_lesson(self):
         from fastapi import HTTPException
         from app import main

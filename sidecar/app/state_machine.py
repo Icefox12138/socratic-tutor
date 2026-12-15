@@ -118,7 +118,11 @@ def step(s: State, event: str, result: str | None = None,
         s.phase = "ASK"
         return _emit(s, "ask", "只问一个问题，等待回答。")
 
-    if event == "asked" and s.phase in ("ASK", "HINT", "TRANSFER"):
+    # D9: `asked` is also allowed in WAIT so a tutor that got a scope warning
+    # (or a badly worded question) can re-register the question/rubric with a
+    # supported call instead of poking state.db. No attempt is consumed and the
+    # learner has not answered yet, so re-asking in WAIT is safe.
+    if event == "asked" and s.phase in ("ASK", "WAIT", "HINT", "TRANSFER"):
         if text:
             s.question = text
         if rubric:
@@ -206,7 +210,7 @@ def allowed(s: State):
         "LEARN": ["learn_done", "stop"],
         "PLAN": ["plan_ready", "stop"],
         "ASK": ["asked", "hint_request", "stop"],
-        "WAIT": ["answer", "hint_request", "stop"],
+        "WAIT": ["answer", "asked", "hint_request", "stop"],
         "HINT": ["answer", "asked", "hint_request", "stop"],
         "ADVANCE": ["next", "stop"],
         "TRANSFER": ["answer", "asked", "transfer_done", "stop"],

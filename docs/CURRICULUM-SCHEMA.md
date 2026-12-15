@@ -22,6 +22,7 @@
   "background": "本课目标与背景（可空字符串）",
   "worked_example": "预习阶段用的例子/示范（可选）",
   "vocab": [{"headword": "arma", "lang": "latin", "gloss": "武器"}],
+  "glosses": [{"headword": "arma", "gloss": "武器"}, {"headword": "cano", "gloss": "歌唱"}],
   "grammar": [{"scheme": "grammar", "section": "§419", "note": "独立夺格"}],
   "questions": [{"q": "…", "rubric": "…",
                  "answer_loc": {"source": "demo", "book": "synthetic-book.pdf", "page": 2}}],
@@ -43,7 +44,8 @@
 | `passage` | 是 | `source`、`book` 非空；`page_start` ≥ 1 且 ≤ `page_end` |
 | `background` | 是（可空串） | 字符串；预习阶段的讲解文案 |
 | `worked_example` | 否 | 字符串（仅约定，不校验）；预习阶段的一个示范 |
-| `vocab[]` | 否 | 每项 `headword` 非空；`lang` 可选；带 lexicon.db 时解析出词条 |
+| `vocab[]` | 否 | 每项 `headword` 非空；`lang` 可选；带 lexicon.db 时解析出词条（5–8 个关键词，供复习卡/词条卡） |
+| `glosses[]` | 否 | 选文**逐词释义**（v0.1.4 起，可选）：每项 `headword` 非空且不重复、`gloss` 非空；**不查 lexicon.db**；按原文出现顺序写；进 `lessonText` 注入，要求导师先给词义再讲形态/句法（见 §2.1） |
 | `grammar[]` | 否 | `{scheme, section}`（元素仅约定，不校验）；数据入库后由 `/v1/lexicon?area=grammar` 解析 |
 | `questions[]` | 是 | 至少 1 条，每条 `q` 非空；`answer_loc` 用于引用锚点 |
 | `review_cards[]` | 是 | 至少 1 条，每条 `term` 非空；SUMMARY 时写入 FSRS 卡片 |
@@ -74,10 +76,18 @@
 {"q": "这一句的主语由词的哪一部分表达？", "rubric": "词尾", "expected": "词尾|-ō"}
 ```
 
+### 2.1 逐词释义 `glosses`（v0.1.4 起，D9）
+
+`vocab` 是 5–8 个"本课关键词"（会解析词典词条、进复习卡）；`glosses` 是**整段选文的逐词释义表**（自写中文短义，按原文顺序，不查词典），用于解决"导师只讲性数格/句法、不讲生词词义"的问题：
+
+- 课程插件注入的 `【当前课】` 块会把 `glosses` 压成一行 `词义表（先给词义再讲形态/句法；表外生词用 lexicon_lookup 查词形…）：word=义；…`；该块在每回合第一步注入一次，所以 `glosses` 要短（每条 ≤ 24 个汉字）。
+- 导师章程（persona 规则 14）要求：**先逐词给释义，再讲形态/句法**；词义表外的生词先用 `lexicon_lookup` 查（支持长音符/变格形/`-que`/`-ve`/`-ne`），查不到就说「词条未收」，不得编造。
+- 校验（`curriculum.validate`）：`glosses` 必须是 list；每项 `headword` 非空且**同一课不重复**（大小写不敏感）；`gloss` 非空。可以没有 `glosses`（旧课程包兼容，注入会退回"生词讲解"提示行）。
+
 ## 3. 引擎如何使用
 
 1. `GET /v1/curriculum` → 目录（按 `line/unit/lesson` 排序）；
-2. `GET /v1/curriculum/{lesson_id}` → 完整一课（`vocab` 已解析出 lexicon 词条，缺库时 `entry: null`）；
+2. `GET /v1/curriculum/{lesson_id}` → 完整一课（`vocab` 已解析出 lexicon 词条，缺库时 `entry: null`；`glosses` 原样返回）；
 3. 会话：`POST /v1/state/init` 带 `lesson`、`learn`（预习）、`review`（复习）；
    - `learn=true`：DIAGNOSE 后插入 **LEARN** 阶段（讲解 + worked example + 让学习者回讲），`learn_done` 后进 PLAN；
    - `review=true`：从 **REVIEW** 阶段开场（宿主从 `/v1/cards/due` 取到期卡），`review_done` 后进 DIAGNOSE；

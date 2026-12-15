@@ -235,6 +235,56 @@ export function apply(ctx, config) {
     },
   ));
 
+  // D9: the tutor had no way to ask "what does this word mean?". The sidecar's
+  // /v1/lexicon already does the form -> lemma -> entry normalization (macrons,
+  // inflected forms, -que/-ve/-ne enclitics, J/I spelling) and returns gloss +
+  // citation; this tool only forwards the contract and refuses to let an empty
+  // lookup read as a definition.
+  ctx.tools.register(tool(
+    "lexicon_lookup",
+    "查词典/语法词条（词形→词元→词条）。讲解生词前先查：词形可带长音符、变格形、后附词 -que/-ve/-ne；" +
+      "返回 gloss/首义与 citation；gloss 若是参见条目，看 cross_ref（或再查其 headword）；" +
+      "查不到返回 reason=not_found，不得编造释义。area='grammar' 时 q 传 §N / ag=N / smyth=N。",
+    {
+      type: "object",
+      properties: {
+        q: { type: "string", description: "词形或词元；area=grammar 时传 §N / ag=N / smyth=N" },
+        area: { type: "string", enum: ["dict", "grammar"], description: "dict（默认）查词条；grammar 查语法节" },
+        lang: { type: "string", description: "可选：latin / greek" },
+        limit: { type: "integer", minimum: 1, maximum: 5, description: "返回词条数，默认 2" },
+        sense_limit: { type: "integer", minimum: 1, maximum: 4, description: "每条词条的义项数，默认 2" },
+        sense_chars: { type: "integer", minimum: 40, maximum: 600, description: "每个义项的字符窗口，默认 240" },
+      },
+      required: ["q"],
+    },
+    async (args, exec) => {
+      const area = args.area === "grammar" ? "grammar" : "dict";
+      const q = new URLSearchParams({
+        q: String(args.q || ""),
+        area,
+        view: "student",
+        limit: String(args.limit || 2),
+        sense_limit: String(args.sense_limit || 2),
+        sense_chars: String(args.sense_chars || 240),
+        entry_limit: "400",
+        examples: "false",
+      });
+      if (args.lang) q.set("lang", String(args.lang));
+      const r = await call(config, "/v1/lexicon?" + q.toString(), { signal: exec?.signal });
+      if (!r.ok) return JSON.stringify({ ok: false, status: r.status, body: r.body });
+      const body = r.body && typeof r.body === "object" ? r.body : {};
+      const entries = Array.isArray(body.entries) ? body.entries : [];
+      const out = { ok: entries.length > 0, ...body };
+      if (!entries.length) {
+        out.ok = false;
+        out.hint = body.reason === "no_lexicon"
+          ? "未查到：该 sidecar 没有 lexicon 数据（no_lexicon）；可试词元/交叉引用条目（cross_ref）或书注；不要编造释义。"
+          : "未查到：可试词元/交叉引用条目（cross_ref）或书注；不要编造释义。";
+      }
+      return JSON.stringify(out);
+    },
+  ));
+
   ctx.tools.register(tool(
     "compute_math",
     "计算：SymPy 符号 / SciPy 数值 / pint 单位 / control / 可选 Wolfram/Lean；" +
@@ -433,6 +483,6 @@ export function apply(ctx, config) {
   ));
 
   console.error("[dsh-socratic] registered kb_search/kb_read/chapter_lookup/cite_verify/"
-    + "compute_math/ptc_calc/review_session/socratic_critic/socratic_health/"
+    + "lexicon_lookup/compute_math/ptc_calc/review_session/socratic_critic/socratic_health/"
     + "socratic_init/socratic_state/socratic_step");
 }

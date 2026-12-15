@@ -34,7 +34,7 @@ dsh --profile tutor --dump-config | Select-String socratic
 
 **0.5.0 起，教学行为已拆到独立包 [dsh-socratic-persona](../plugin-socratic-persona/README.md)。**
 
-本包只提供 13 个工具与内嵌卡片，**不注入章程、不加状态摘要、不改写流**。
+本包只提供 14 个工具与内嵌卡片，**不注入章程、不加状态摘要、不改写流**。
 要教学行为，再装一个包即可：
 
 ```powershell
@@ -43,7 +43,7 @@ dsh plugin --profile tutor add "link:/path/to/socratic-tutor/plugin-socratic-per
 
 | 安装 | 效果 |
 |---|---|
-| 只装本包 | 13 个工具 + 策略卡/徽章，普通助手人格 |
+| 只装本包 | 14 个工具 + 策略卡/徽章，普通助手人格 |
 | 本包 + persona | 教学章程、每步状态摘要、引用/泄漏/单问硬拦截 |
 
 0.4.x 的 `persona: false` 配置项已移除——"装不装 persona 包"就是开关。
@@ -56,6 +56,7 @@ dsh plugin --profile tutor add "link:/path/to/socratic-tutor/plugin-socratic-per
 | `chapter_lookup` | 按 `卷3`/`第7回`/标题片段查章回页码范围与页图；给 `page` 反查所在章回 |
 | `kb_read` | 按 chunk_id 读取；希腊命中同样只回 citation + 页图 |
 | `lexical_search` | grep 精确串 / lemma 词形归并；引文、人名、公式核验 |
+| `lexicon_lookup` | 查词典/语法词条（词形→词元→词条）：先查 gloss/首义与 citation；gloss 是参见条目时看 `cross_ref`（或再查其 headword）；查不到返回 `not_found`，不编造释义；`area=grammar` 时 `q` 传 `§N`/`ag=N`/`smyth=N` |
 | `cite_verify` | 取页图，返回状态/字节数；带 `quote` 时走 `/v1/verify` 页内文本比对 |
 | `compute_math` | SymPy 白名单操作 |
 | `ptc_calc` | PTC 试点：Node `vm` 沙箱，代码调 `compute_symbolic/compute_numeric`；`run_code` 名字被 DSH 保留 |
@@ -76,7 +77,7 @@ dsh plugin --profile tutor add "link:/path/to/socratic-tutor/plugin-socratic-per
 - 每个工具执行前探测 `/health`（缓存 5 s）：不可达时返回 `{"ok":false,"error":"sidecar_unreachable",...}`，不抛异常；
   `socratic_health` 例外，永远执行并报 `reachable:false`；
 - 与 sidecar 的完整边界见 `docs/SIDECAR-CONTRACT.md`（完整端点表，含 policy/channels/curriculum，任何人可据此实现自己的 sidecar）；
-- 契约测试：`node --test test/plugin.test.mjs`（6 条，不需要真 sidecar）。
+- 契约测试：`node --test test/plugin.test.mjs`（不需要真 sidecar；含 `lexicon_lookup` 的请求参数、空结果与降级用例）。
 
 ## 流式开关
 
@@ -116,7 +117,7 @@ dsh --profile tutor headless "先用 kb_search 搜『微分』，报告第一条
 
 - 包声明 `dsh.client`（`platform: web`）与 `exports["./client"]`；
 - `client.js` 在 `conversation.composer.dock` 注册折叠面板：阶段/提示/掌握度/最近引用/页图；
-- 同槽位还有**词条卡**（order 220）：输入词形或 `§N` 查 `/v1/lexicon`，显示 headword/POS/lemma/释义与层级徽章；长词条按字符窗口分页（`更多 1200/24481`）；引用行上的「词条 ↗」直接从 locator 跳到对应词条；
+- 同槽位还有**词条卡**（order 220）：输入词形或 `§N` 查 `/v1/lexicon`，显示 headword/POS/lemma/释义与层级徽章；变格形、带/不带长音符、`-que/-ve` 结尾都可直接查；词条若是参见条目（`cross_ref`）会显示「参见：…」，点击即可跳到目标词条；长词条按字符窗口分页（`更多 1200/24481`）；引用行上的「词条 ↗」直接从 locator 跳到对应词条；
 - 在 `conversation.chat.turnTail` 注册**按回合引用卡**：`turn` 过滤 `/v1/citations`；
 - 安装到 **web** profile 后，刷新 GUI 生效：
 

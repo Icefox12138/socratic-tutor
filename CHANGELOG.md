@@ -53,11 +53,34 @@ dates, not commit dates.
 - **`expected` accepts `A|B` alternatives (D8 P1-5).** One correct answer can be
   a form or the term for it (`词尾|-ō`); any alternative matches after folding,
   before falling back to the rubric.
+- **The word lookup resolves inflected and macronised forms (D9 P0-2).**
+  `/v1/lexicon` used to be an exact-headword table: `nūmine`, `laesō`, `impulerit`,
+  `tenuēre`, `Mūsa`, `Troiae`, `virumque`, `Iūnō` answered `not_found` (or matched
+  the wrong entry: `Mūsa`→`mus`, `colōnī`→`colo`, `deum`→`de`) and a default
+  install had no Latin lemmatiser. The lookup now tries, in order: raw exact
+  headword → folded + lowercase (`lower(headword)`, Latin J/I variants) →
+  `simplemma` lemma run on the folded form → `-que`/`-ve`/`-ne` stripped base →
+  conservative morphological candidates (`-is`→`+a`, `-o`→`+um`, …). The
+  4-character stem from the retrieval channel is no longer used for entries.
+  Each entry carries `matched_by`; a gloss that is only a cross-reference
+  (`v. 1. quis`, `Part. from laedo`) adds a one-hop `cross_ref: {headword, gloss}`
+  (`laesō`→`laesus`→`laedo`, `quid`→`quis`). `simplemma>=2.0` moved from the
+  optional `[lemma]` extra to core dependencies (the old extra remains an empty
+  alias). `test_lexicon.py`: 25→46 tests (incl. no-simplemma paths, J/I,
+  enclitics, candidates, cross-ref, Greek, grammar).
+- **A warned `asked` can be corrected in WAIT (D9 P1-1).** The scope warning tells
+  the tutor to fix the rubric and re-ask, but `asked` was only allowed in
+  ASK/HINT/TRANSFER — the dogfood tutor ended up editing `state_events` in
+  `state.db` and calling `/replay` because there was no supported way to
+  re-register the question. WAIT now accepts `asked` (replace
+  question/rubric/expected; no attempt is consumed and the learner has not
+  answered yet); a compliant re-ask clears `scope_warning`. 1 new test
+  (`test_state_step.py`: 7).
 - **The scope warning survives the step that raised it (D8 P1-7).** `asked`
   stores it on the state (`scope_warning`) and `summary` carries it as
   `注意=…` until a properly scoped `asked` clears it. `asks()` also counts
   interrogatives joined with `、`/`，` ("第几人称、什么数？" is two, not one).
-- 451 tests.
+- 469 tests.
 
 ### 0.3.5 — 2026-12-14
 - **A correct answer is no longer graded wrong for its diacritics.** The rule
@@ -294,6 +317,14 @@ dates, not commit dates.
 ## dsh-socratic
 
 ### 0.5.6 — unreleased
+- **`lexicon_lookup` tool (D9).** The tutor can now look a word up before
+  explaining it: `q` (macronised, inflected, `-que`/`-ve`/`-ne` forms accepted),
+  `area=dict|grammar`, optional `lang`, `limit`, `sense_limit`, `sense_chars`;
+  returns the sidecar's gloss/senses/citation and `cross_ref`, and refuses to let
+  an empty lookup read as a definition (`ok:false` + hint). The word card renders
+  a clickable `参见：…` row for `cross_ref` and its `not_found` text/placeholder
+  now say inflected/macronised forms are accepted. 4 new plugin tests, 1 new
+  client test (13 + 9).
 - **Resume a teaching session whose DSH id changed (D8 P0-4).** A DSH session
   that was continued/seeded gets a new id while the sidecar state stays under
   the old one. `socratic_init`, `socratic_step` and `socratic_state` now accept
@@ -306,7 +337,7 @@ dates, not commit dates.
   and answer the student's last message first) instead of just "call
   socratic_init". `rubric` / `expected` descriptions say that they are
   `asked`-only and that `expected` accepts `A|B` alternatives. 2 new tests
-  (9 total).
+  (13 total together with the `lexicon_lookup` tests above).
 
 ### 0.5.5 — 2026-12-14
 - **`socratic_step` forwards `expected`.** The state machine and the sidecar
@@ -441,6 +472,17 @@ dates, not commit dates.
 ## dsh-socratic-persona
 
 ### 0.1.3 — unreleased
+- **Word meanings before morphology (D9).** Rule 14: in a new text, give each
+  new content word's meaning (word form → lemma + Chinese gloss) before
+  case/agreement/syntax; use lesson vocab/glosses first, then `lexicon_lookup`
+  (macrons/inflected forms/`cross_ref`), say "词条未收" instead of inventing.
+  Rule 15: correct a wrong meaning or word-form claim on the spot (including
+  transfer answers; `tenuēre` as "建立"), never use a placeholder gloss
+  ("因……而……") as the final meaning, and check word-form claims against the
+  lesson/lexicon and earlier statements. Rule 11 now says: fix the rubric/expected
+  and re-issue `asked` as soon as `warnings` arrives (don't read sidecar source
+  first), and list 2–4 paraphrase alternatives in `expected`. LEARN stage line
+  follows the curriculum block order (glosses → grammar → walkthrough → retell).
 - **The citation hard rewrite no longer swallows teaching text (D8 P0-3).**
   A locator anywhere in the reply now covers the whole message, so `soften`
   stops replacing sentence after sentence (dogfood turn 3 lost its `amō/amās/
@@ -485,6 +527,19 @@ dates, not commit dates.
 - 12 contract tests.
 
 ## dsh-socratic-curriculum
+
+### 0.1.4 — 2026-12-15
+- **Passage glossary `glosses` (D9).** Lesson packs may carry
+  `glosses: [{headword, gloss}]` — short authored Chinese meanings for every
+  content word of the passage, in reading order (not resolved against the
+  lexicon; validated for non-empty/unique headwords). The injected lesson block
+  now renders a `词义表（按词元；先给词义再讲形态/句法；…）` line plus the
+  updated LEARN order, and tells the model to use `lexicon_lookup` for words
+  outside the glossary. A pack without `glosses` still gets a one-line
+  "meaning first" reminder. The three Latin lessons ship glosses (1-01: 68,
+  1-02: 66, 1-03: 68 entries). 2 new tests (12).
+- **Teaching order for beginners** (0.1.3, below) now actually starts from word
+  meanings: the gloss line precedes grammar and the background.
 
 ### 0.1.3 — 2026-12-14
 - **Teaching order for beginners**: the injected lesson block now reads

@@ -39,7 +39,7 @@
 
 - 引用链路：`citation` 的 locator / tier / role / policy_version 全部由策略与数据决定；
 - `answer_key` 物理隔离、页图渲染、章回索引；
-- DSH 插件与人格包：`dsh-socratic` 的 13 个工具、`dsh-socratic-persona` 的章程与 `llm/stream` 改写都是**内容规则**，不认 provider；
+- DSH 插件与人格包：`dsh-socratic` 的 14 个工具、`dsh-socratic-persona` 的章程与 `llm/stream` 改写都是**内容规则**，不认 provider；
 - 评测口径中的 recall / R@5 / 泄漏计数：与模型无关（除非你改翻译）。
 
 ## 4. 换底座的步骤

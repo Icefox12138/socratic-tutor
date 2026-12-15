@@ -24,7 +24,7 @@ So the constraint here is inverted: **every claim must carry a locator (`book p.
 
 | Component | What it is | Status |
 |---|---|---|
-| `plugin-socratic` | DSH plugin, **13 tools**: cited retrieval, lexical search, chapter lookup, page images, math check, session review; embedded console with a policy card, per-citation tier/anchor badges and a **word/§ entry card** (sense-level lookup with one-line gloss + citation jump) | [npm `dsh-socratic@0.5.5`](https://www.npmjs.com/package/dsh-socratic) |
+| `plugin-socratic` | DSH plugin, **14 tools**: cited retrieval, lexical search, **word/§ entry lookup** (`lexicon_lookup`), chapter lookup, page images, math check, session review; embedded console with a policy card, per-citation tier/anchor badges and a **word/§ entry card** (sense-level lookup with one-line gloss + citation jump; inflected/macronised forms and cross-references resolve) | [npm `dsh-socratic@0.5.5`](https://www.npmjs.com/package/dsh-socratic) |
 | `plugin-socratic-persona` | Teaching layer, **separate bundle**: charter, per-step state summary, citation/leak/single-question rewriting. Install it for teaching; leave it out and the tools behave as an ordinary assistant | [npm `dsh-socratic-persona@0.1.2`](https://www.npmjs.com/package/dsh-socratic-persona) |
 | `plugin-socratic-curriculum` | Course layer, **separate bundle**: `curriculum_list/curriculum_lesson` read lesson packs from the sidecar, `curriculum_start` binds a lesson to the state machine (LEARN preview / REVIEW), and the first step of each turn gets the active lesson injected. Install it only where you follow a curriculum | [npm `dsh-socratic-curriculum@0.1.3`](https://www.npmjs.com/package/dsh-socratic-curriculum) |
 | `sidecar/` | FastAPI service: SQLite FTS5 + BGE-M3 + rerank + pypdfium2; public-corpus v2, federated `scope=all/routed`, grep/lemma, calcbox compute backend, **citation policy** (`/v1/policy`), grammar lookup over A&G + Smyth (`§N`, `ag=`/`smyth=` prefixes), **sense-level dictionary entries** (`senses[]`, one-line `gloss`, duplicate collapse), **answer judging that folds diacritics** (`canō`=`cano`) with a rubric-scope guard | **0.3.5** — [PyPI `socratic-sidecar@0.3.5`](https://pypi.org/project/socratic-sidecar/0.3.5/) (`uvx --from socratic-sidecar socratic-sidecar`); M2 paging/speed + M3 A&G/Smyth data + lesson review_cards import + `--log-file` + lexicon schema v2.2 |
@@ -152,7 +152,7 @@ Paste that into **Settings → Plugins → Market indexes**, then install from D
 
 ```
 DSH GUI / any MCP host
-        │  13 tools · HTTP (docs/SIDECAR-CONTRACT.md)
+        │  14 tools · HTTP (docs/SIDECAR-CONTRACT.md)
         ▼
    plugin-socratic  ──►  sidecar (FastAPI)
                           ├─ SQLite FTS5   (167k chunks, CJK bigrams)

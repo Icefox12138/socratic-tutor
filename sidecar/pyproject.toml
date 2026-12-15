@@ -18,6 +18,12 @@ dependencies = [
   "sympy>=1.13",
   "scipy>=1.11",
   "PyYAML>=6.0",
+  # Latin/Greek lemmatisation for /v1/lemma and /v1/lexicon (inflected forms).
+  # Pure Python, no model download; moved from the optional `[lemma]` extra to
+  # core in 0.3.6 because the lexicon card must resolve inflected words out of
+  # the box (D9: a default install without it answered not_found for nūmine,
+  # laesō, impulerit, ...).
+  "simplemma>=2.0",
   # chapter-index logic lives in the published package (packages/classics-index),
   # also on PyPI; a checkout installs it with: pip install -e packages/classics-index
   "classics-index>=0.1",
@@ -36,9 +42,10 @@ socratic-sidecar = "app.__main__:main"
 test = ["requests", "httpx2"]
 # Optional numeric/units/control backends beyond SymPy+SciPy.
 compute = ["pint>=0.23", "control>=0.10"]
-# Better Greek/Latin lemmatisation for /v1/lemma; without it a small
-# suffix-stripping fallback is used.
-lemma = ["simplemma>=2.0"]
+# `simplemma` is a core dependency since 0.3.6 (see dependencies). The old
+# `lemma` extra is kept as an empty alias so `pip install .[lemma]` in older
+# instructions still resolves.
+lemma = []
 # FSRS scheduling for the REVIEW phase and curriculum review_cards. Pure
 # Python; without it /v1/cards answers 503 and lesson cards are not imported.
 cards = ["fsrs>=5"]

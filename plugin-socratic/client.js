@@ -66,6 +66,24 @@ window.__ModuleLoader__.load({
       };
     }
 
+    // cross_ref is the one-hop "see also" target for a dictionary entry whose
+    // own gloss is only a reference ("v. 1. quis", "from laedo"). Old sidecars
+    // omit the field, so no row is rendered; a ref without a headword is
+    // useless and likewise ignored. The row stays clickable as a whole so the
+    // target headword can be looked up again with one click (query is set too).
+    function crossRefLine(entry) {
+      const ref = entry && entry.cross_ref;
+      if (!ref || typeof ref !== 'object') return null;
+      const headword = ref.headword == null ? '' : String(ref.headword).trim();
+      if (!headword) return null;
+      const gloss = ref.gloss == null ? '' : String(ref.gloss).trim();
+      return {
+        headword,
+        gloss,
+        text: '参见：' + headword + (gloss ? ' — ' + gloss : ''),
+      };
+    }
+
     // Sense rows: `n` is the printed number, `level` drives the 12px/level
     // indent, `line` is what the row shows (gloss, else the first 120 chars of
     // the sense text), `chars` is the full sense length for the "共 N 字" hint.
@@ -669,7 +687,10 @@ window.__ModuleLoader__.load({
       };
       const missing = (why) => {
         if (why === 'no_lexicon') return '该 sidecar 没有 lexicon.db；词条卡需要 M1 词典数据。';
-        if (why === 'not_found') return '没有查到：检查拼写、词形还原，或改用 area=grammar 查 §N。';
+        if (why === 'not_found') {
+          return '没有查到：可输入词元（如 laedo / doleo）；变格形、带/不带长音符、'
+            + '-que/-ve 结尾都可直接查；查 § 语法节用 §N。';
+        }
         if (why === 'empty_query') return '请输入词形或 §N。';
         return why ? '未返回词条（' + why + '）' : '';
       };
@@ -685,7 +706,7 @@ window.__ModuleLoader__.load({
           h('div', { style: { display: 'flex', gap: 6, alignItems: 'center' } },
             h('input', {
               value: query,
-              placeholder: '词形，如 arma / λόγος / §419',
+              placeholder: '词形（可带长音符/变格形），如 arma / nūmine / §419',
               style: { flex: 1, fontSize: 12, padding: '4px 6px', borderRadius: 6,
                 border: '1px solid rgba(127,127,127,.35)', background: 'transparent',
                 color: 'inherit' },
@@ -708,6 +729,7 @@ window.__ModuleLoader__.load({
             const key = 'lex' + i + '-' + (entry.entry_id || entry.headword);
             const headline = entryHeadline(entry);
             const lines = senseLines(entry);
+            const cref = crossRefLine(entry);
             // New sidecar: a sense list exists. Old sidecar / grammar: fall
             // back to the raw definition window and its "更多" paging.
             const legacy = !lines.length;
@@ -743,6 +765,14 @@ window.__ModuleLoader__.load({
                   ? h('div', { style: { fontSize: 13, lineHeight: 1.5, margin: '4px 0' } },
                     headline.fallbackText)
                   : null),
+              cref
+                ? h('div', { style: { fontSize: 12, margin: '2px 0' } },
+                  h('span', {
+                    style: link,
+                    title: '参见条目：点击查 ' + cref.headword,
+                    onClick: () => { setQuery(cref.headword); run(cref.headword, 'dict'); },
+                  }, cref.text))
+                : null,
               legacy
                 ? h('div', { style: { whiteSpace: 'pre-wrap', lineHeight: 1.45, margin: '4px 0' } },
                   shown ? entry.definition : '（无释义文本）')
@@ -826,7 +856,7 @@ window.__ModuleLoader__.load({
     return {
       inject: ['slots'],
       // Shapes asserted by test/client.test.mjs (the bundle has no import graph).
-      __test: { lexiconQueryFor, openLexicon, entryHeadline, senseLines },
+      __test: { lexiconQueryFor, openLexicon, entryHeadline, crossRefLine, senseLines },
       apply(ctx) {
         ctx.slots.inject('conversation.composer.dock', () => ctx.slots.register({
           name: 'conversation.composer.dock',

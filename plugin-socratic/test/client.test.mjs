@@ -153,3 +153,22 @@ test('entryHeadline prefers gloss and falls back to the definition head', () => 
   assert.equal(empty.fallbackText, '');
   assert.equal(entryHeadline({}).headword, '');
 });
+
+test('crossRefLine renders the see-also row and tolerates old sidecars', () => {
+  const { crossRefLine } = app.__test;
+  // Old sidecars have no cross_ref at all: render nothing rather than "参见： — ".
+  assert.equal(crossRefLine({ headword: 'laesus', gloss: 'part. of laedo' }), null);
+  assert.equal(crossRefLine(null), null);
+  assert.equal(crossRefLine({ cross_ref: null }), null);
+  assert.equal(crossRefLine({ cross_ref: {} }), null, 'a ref without a headword is useless');
+  assert.equal(crossRefLine({ cross_ref: { headword: '  ' } }), null);
+
+  const full = crossRefLine({ cross_ref: { headword: 'laedo', gloss: 'to hurt, wound' } });
+  assert.deepEqual(full, {
+    headword: 'laedo',
+    gloss: 'to hurt, wound',
+    text: '参见：laedo — to hurt, wound',
+  });
+  const bare = crossRefLine({ cross_ref: { headword: 'quis' } });
+  assert.equal(bare.text, '参见：quis', 'missing gloss degrades to the headword alone');
+});

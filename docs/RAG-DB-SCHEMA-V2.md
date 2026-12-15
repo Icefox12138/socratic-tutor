@@ -337,7 +337,7 @@ GET /v1/lemma?q=...   # 希腊/拉丁变格归并；仅 v2
 ```
 
 - `grep` 返回 `match={start,end,snippet,count}`；用于引文、人名、公式、标识符。
-- `lemma` 优先用 `simplemma`（可选依赖 `.[lemma]`），缺失时用后缀词干；
+- `lemma` 优先用 `simplemma`（sidecar 0.3.6 起为**核心依赖**；旧的 `.[lemma]` extra 保留为空别名），缺失时用后缀词干；
   返回 `match={coverage,lemmas,exact}`。
 - v2 `search()` 默认把它们作为额外 RRF 列表：grep 权重 2.0、lemma 1.3
   （`SOCRATIC_LEXICAL=auto|off`，响应带 `"lexical":{"grep":n,"lemma":n}`）。

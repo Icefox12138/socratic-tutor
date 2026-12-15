@@ -4,6 +4,10 @@ D8 P1-6: a tutor could pass `rubric`/`expected` on the `answer` event and loosen
 the key after seeing the learner's text (turn 14 of the dogfood round). `asked`
 is now also allowed in TRANSFER, so the transfer question can be recorded
 properly instead of being smuggled in on the answer event.
+
+D9: `asked` is also allowed in WAIT, so a question that came back with a scope
+`warnings` can be re-registered with a corrected rubric/expected through the
+normal tool call (the dogfood tutor edited state.db + replayed instead).
 """
 import os
 import sys
@@ -91,11 +95,34 @@ class TestStateStep(unittest.TestCase):
         self.assertTrue(r["state"]["scope_warning"])
         self.assertIn("收窄", r["state"]["scope_warning"])
         self.assertIn("注意=", r["summary"])
-        # a later, well-scoped question clears it
-        main._SESSIONS[self.sid].phase = "ASK"
+        # a later, well-scoped question clears it — re-asking is allowed in
+        # WAIT, so the warning can be fixed with a normal tool call (D9: the
+        # dogfood tutor could not re-ask and edited state.db instead).
+        self.assertIn("asked", r["allowed_events"])
         r = self._asked("是什么格？与哪个词搭配？", "夺格；与 profugus 搭配")
+        self.assertEqual(r["state"]["phase"], "WAIT")
         self.assertEqual(r["state"]["scope_warning"], "")
         self.assertNotIn("注意=", r["summary"])
+
+    def test_reasking_in_wait_replaces_the_question_without_consuming_an_attempt(self):
+        self._init()
+        r = self._asked("第 8–11 行第一个间接疑问是什么？", "哪一种神意/哪一位神被冒犯")
+        self.assertIn("warnings", r)
+        self.assertIn("asked", r["allowed_events"])
+        # the tutor fixes the rubric/expected and re-issues asked (no phase hack)
+        r = main.state_step(main.StateStepIn(
+            session_id=self.sid, event="asked",
+            text="第 8–11 行第一个间接疑问问的是什么？",
+            rubric="哪一种神意被冒犯",
+            expected="哪一种神意被冒犯|哪一位神被冒犯|哪位神被冒犯"))
+        self.assertNotIn("warnings", r)
+        self.assertEqual(r["state"]["question"], "第 8–11 行第一个间接疑问问的是什么？")
+        self.assertEqual(r["state"]["rubric"], "哪一种神意被冒犯")
+        self.assertEqual(r["state"]["expected"], "哪一种神意被冒犯|哪一位神被冒犯|哪位神被冒犯")
+        self.assertEqual(r["state"]["attempts"], 0)
+        out = self._answer("哪一位神被冒犯")
+        self.assertEqual(out["state"]["history"][-1]["result"], "correct")
+        self.assertEqual(out["state"]["attempts"], 1)
 
     def test_replay_rebuilds_the_scope_warning(self):
         self._init()

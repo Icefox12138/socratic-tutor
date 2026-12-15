@@ -18,6 +18,8 @@ const LESSON = {
   worked_example: "先讲一个例子，再请学习者回讲。",
   vocab: [{ headword: "arma", lang: "latin", gloss: "武器" },
     { headword: "μῆνιν", lang: "greek", gloss: "愤怒" }],
+  glosses: [{ headword: "arma", gloss: "武器" }, { headword: "cano", gloss: "歌唱" },
+    { headword: "vir", gloss: "男人；英雄" }],
   grammar: [{ scheme: "grammar", section: "§419", note: "独立夺格" }],
   questions: [{ q: "第 1 页的标题是什么？" }, { q: "举例说明引用如何核实。" }],
   review_cards: [{ term: "arma", definition: "武器" }],
@@ -141,16 +143,26 @@ test("lessonText carries title, page range, vocab, grammar and questions", () =>
   assert.equal(lessonText(null), "");
 });
 
-test("lessonText reads vocabulary and grammar before the running translation", () => {
+test("lessonText reads vocabulary, glosses and grammar before the running translation", () => {
   const text = lessonText(LESSON);
   const vocab = text.indexOf("新词（先过一遍）");
+  const glosses = text.indexOf("词义表（按词元；先给词义再讲形态/句法");
   const grammar = text.indexOf("语法/句法：");
   const background = text.indexOf("背景：");
   const questions = text.indexOf("问题：");
-  assert.ok(vocab > 0 && grammar > vocab, "new words must precede grammar");
+  assert.ok(vocab > 0 && glosses > vocab, "the passage glossary follows the key vocab");
+  assert.ok(grammar > glosses, "glosses must precede grammar");
   assert.ok(background > grammar, "the running explanation follows the grammar");
   assert.ok(questions > background, "practice questions stay last");
   assert.ok(text.includes("LEARN 顺序"), "the teaching order must be spelled out");
+  assert.ok(text.includes("cano=歌唱"), "glosses must be rendered as word=meaning");
+});
+
+test("lessonText without glosses still requires meaning first and lexicon_lookup", () => {
+  const text = lessonText({ ...LESSON, glosses: [] });
+  assert.ok(text.includes("生词讲解：先给词义再讲形态/句法"), text);
+  assert.ok(text.includes("lexicon_lookup"), text);
+  assert.ok(!text.includes("词义表（"), text);
 });
 
 // ── pre-step injection ───────────────────────────────────────────────────────
