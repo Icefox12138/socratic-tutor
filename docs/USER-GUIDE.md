@@ -2,7 +2,7 @@
 
 | 项 | 值 |
 |---|---|
-| 适用版本 | `classics-index` 0.1.4 · `socratic-mcp` 0.2.1 · `dsh-socratic` 0.5.6 · `dsh-socratic-persona` 0.1.3 · `dsh-socratic-curriculum` 0.1.4 · `dsh-socratic-preset` 0.1.0（未发布）· `calcbox` 0.4.0（2026-12-15 核对） |
+| 适用版本 | `classics-index` 0.1.4 · `socratic-mcp` 0.2.1 · `dsh-socratic` 0.5.6 · `dsh-socratic-persona` 0.1.3 · `dsh-socratic-curriculum` 0.1.4 · `dsh-socratic-preset` 0.1.0 · `calcbox` 0.4.0（2026-12-15 核对） |
 | 日期 | 2026-12-15（版本号随发布更新；安装步骤不变） |
 | 一句话 | 本项目**只负责读库教学**；数据（OCR/切块/向量）由你自己构建或取得 |
 

@@ -141,10 +141,11 @@ function Test-RowDisabled([string]$Dump, [string]$RowId) {
 
 function Get-BundleSpecs {
   if ($Registry) {
-  # The tutor-only preset bundle is not published yet; -Registry keeps the
-  # three published bundles and no tool scope (add dsh-socratic-preset
-  # manually once it is published).
-  return @('dsh-socratic@0.5.6', 'dsh-socratic-persona@0.1.3', 'dsh-socratic-curriculum@0.1.4')
+  # Published releases (2026-12-15). dsh-socratic-preset 0.1.0 is the first
+  # OIDC release after its one-time npm bootstrap; the 0.0.1/0.0.0-stage
+  # placeholders are not used here.
+  return @('dsh-socratic@0.5.6', 'dsh-socratic-persona@0.1.3',
+           'dsh-socratic-curriculum@0.1.4', 'dsh-socratic-preset@0.1.0')
   }
   $root = $Repo.Replace('\', '/')
   return @(
@@ -184,29 +185,28 @@ function Invoke-Setup {
   if ($names.Count -lt 3) {
     throw "expected 3 socratic runtime bundles in the composed tree, got $($names.Count)"
   }
-  if (-not $Registry) {
-    # The tutor-only preset bundle inserts preset-socratic, makes it the default
-    # and disables the shipped coding presets. Verify the composed tree, not
-    # just the package list: an override swallowed by a later layer would leave
-    # the tutor with read/grep/pwsh again.
-    if ($dump -notmatch 'id:\s*preset-socratic') {
-      throw "tutor preset row missing from the composed tree (is dsh-socratic-preset in dsh.profile.bundles?)"
-    }
-    if ($dump -notmatch 'default:\s*socratic') {
-      throw "agent-preset-registry default is not 'socratic' in the composed tree"
-    }
-    foreach ($preset in @('standard', 'chat', 'ptc', 'minimal', 'cordis')) {
-      if (-not (Test-RowDisabled $dump ('preset-' + $preset))) {
-        throw "shipped preset '$preset' is still enabled; the tutor could get coding tools back"
-      }
-    }
-    foreach ($row in @('tool-agent-team', 'workspace-dependencies')) {
-      if (-not (Test-RowDisabled $dump $row)) {
-        throw "host tool row '$row' is still enabled; it is not part of the teaching surface"
-      }
-    }
-    Write-Host "   OK: tutor preset 'socratic' is the default; coding presets and non-teaching host tools disabled (no read/grep/pwsh)." -ForegroundColor Green
+  # The tutor-only preset bundle inserts preset-socratic, makes it the default
+  # and disables the shipped coding presets. Verify the composed tree, not just
+  # the package list: an override swallowed by a later layer would leave the
+  # tutor with read/grep/pwsh again. This applies to both local-link and
+  # -Registry installs now that dsh-socratic-preset is published.
+  if ($dump -notmatch 'id:\s*preset-socratic') {
+    throw "tutor preset row missing from the composed tree (is dsh-socratic-preset in dsh.profile.bundles?)"
   }
+  if ($dump -notmatch 'default:\s*socratic') {
+    throw "agent-preset-registry default is not 'socratic' in the composed tree"
+  }
+  foreach ($preset in @('standard', 'chat', 'ptc', 'minimal', 'cordis')) {
+    if (-not (Test-RowDisabled $dump ('preset-' + $preset))) {
+      throw "shipped preset '$preset' is still enabled; the tutor could get coding tools back"
+    }
+  }
+  foreach ($row in @('tool-agent-team', 'workspace-dependencies')) {
+    if (-not (Test-RowDisabled $dump $row)) {
+      throw "host tool row '$row' is still enabled; it is not part of the teaching surface"
+    }
+  }
+  Write-Host "   OK: tutor preset 'socratic' is the default; coding presets and non-teaching host tools disabled (no read/grep/pwsh)." -ForegroundColor Green
   Write-Host "   OK: profile '$Profile' composes with the full teaching stack." -ForegroundColor Green
   Write-Info "next: scripts\dogfood.ps1 -Action sidecar   (in one terminal)"
   Write-Info "      scripts\dogfood.ps1 -Action start     (in another terminal)"

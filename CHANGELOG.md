@@ -596,7 +596,7 @@ dates, not commit dates.
 
 ## dsh-socratic-preset
 
-### 0.1.0 — unreleased
+### 0.1.0 — 2026-12-15
 - **Tutor-only agent preset (D9 follow-up).** A configuration-only bundle for a
   profile dedicated to teaching: it inserts the `socratic` agent preset (only
   `@deepseek-ai/dsh-persona` + compaction), sets
@@ -615,4 +615,7 @@ dates, not commit dates.
 - Install **only** in a teaching profile: it is profile-scoped and disables the
   coding presets there. Existing sessions keep the preset they started with;
   open a new session. 5 contract tests (`test/preset.test.mjs`).
-- Not a release; no npm published yet.
+- npm: https://www.npmjs.com/package/dsh-socratic-preset (0.1.0, OIDC + provenance).
+  First publish was bootstrapped once with a throwaway placeholder (`0.0.1` +
+  npm 12's `0.0.0-stage` stub) and a manually configured trusted publisher; the
+  placeholders are not releases and can be deprecated.
