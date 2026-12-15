@@ -19,7 +19,7 @@ import sys
 LINK = re.compile(r"\[([^\]]*)\]\(([^)]+)\)")
 STALE = [
     (re.compile(r"sidecar\s*\*\*?264|264/264"), "sidecar tests are 383 now"),
-    (re.compile(r"12 个工具|12 工具|12 tools"), "the plugin exposes 14 tools"),
+    (re.compile(r"12 个工具|12 工具|12 tools"), "the plugin exposes 16 tools"),
     (re.compile(r"dsh-socratic`?\s*0\.[0-4]\."), "npm is 0.5.1 (tools) / 0.1.1 (persona)"),
     (re.compile(r"dsh-socratic-persona`?\s*0\.0\."), "dsh-socratic-persona is 0.1.1"),
     (re.compile(r"socratic-mcp`?\s*0\.[01]\.|socratic-mcp`?\s*0\.2\.0"),

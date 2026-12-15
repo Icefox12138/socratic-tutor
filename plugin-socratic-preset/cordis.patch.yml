@@ -1,0 +1,77 @@
+# dsh-socratic-preset — tutor-only agent preset for a teaching profile.
+#
+# The three socratic bundles (dsh-socratic, dsh-socratic-persona,
+# dsh-socratic-curriculum) are host-level rows, so their tools and hooks stay
+# available in every preset. This patch changes what a *new session* gets:
+#
+#   * inserts the `socratic` preset: only the DSH persona shell + context
+#     compaction. No file tools (read/glob/grep/write/edit/read_image), no
+#     shell (bash/pwsh), no jobs/schedule/goal/plan/todo/web/cordis/present/
+#     skill/delegation/document/plugin-manager tools. In dogfood round 3 the
+#     tutor read sidecar source, edited state.db and called HTTP with pwsh
+#     because those tools were in the default coding preset.
+#   * makes `socratic` the default preset for new sessions;
+#   * disables the shipped coding presets so a new session cannot get those
+#     tools back by picking `standard` (etc.).
+#
+# Install this bundle ONLY in a profile dedicated to teaching. It is
+# deliberately separate from the tools/persona/curriculum bundles so those can
+# still be used in an ordinary coding profile.
+
+- insert:
+    - id: preset-socratic
+      name: '@deepseek-ai/dsh-agent-preset'
+      config:
+        id: socratic
+        name: Socratic tutor
+        description: 古典语教学：只用 socratic 教学工具（检索/词条/状态机/课程/复习卡），不含文件、终端与网页工具。
+        order: 0
+        plugins:
+          - id: persona
+            name: '@deepseek-ai/dsh-persona'
+            config:
+              prefix: >-
+                你是苏格拉底式教学导师，用 DeepSeek Harness 的 socratic 教学工具
+                （检索、词条、状态机、课程、复习卡）帮助学生学习古典文本；不要自称编码助手。
+              includeRuntimeContext: false
+          - id: compaction
+            name: cordis:group
+            group: true
+            isolate:
+              compaction: true
+              toolResultPruner: true
+            config:
+              - id: compaction-basic
+                name: '@deepseek-ai/dsh-compaction-basic'
+              - id: command-compact
+                name: '@deepseek-ai/dsh-command-compact'
+              - id: tool-result-pruner
+                name: '@deepseek-ai/dsh-compaction-tool-result-pruner'
+                config:
+                  thresholdChars: 8192
+                  headChars: 4096
+                  tailChars: 1024
+
+# New sessions use the tutor preset; shield them from the coding presets.
+- id: agent-preset-registry
+  config:
+    default: socratic
+- id: preset-standard
+  disabled: true
+- id: preset-chat
+  disabled: true
+- id: preset-ptc
+  disabled: true
+- id: preset-minimal
+  disabled: true
+- id: preset-cordis
+  disabled: true
+
+# Host-level rows the web template keeps enabled: tool-agent-team exposes
+# list_agents / send_message / team_task_* and workspace-dependencies exposes
+# load_workspace_dependencies. Neither belongs to the teaching surface, so
+# disable them for this profile too (the services stay mounted for the UI).
+- id: tool-agent-team
+  disabled: true
+- id: workspace-dependencies
+  disabled: true

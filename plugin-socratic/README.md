@@ -34,7 +34,7 @@ dsh --profile tutor --dump-config | Select-String socratic
 
 **0.5.0 起，教学行为已拆到独立包 [dsh-socratic-persona](../plugin-socratic-persona/README.md)。**
 
-本包只提供 14 个工具与内嵌卡片，**不注入章程、不加状态摘要、不改写流**。
+本包只提供 16 个工具与内嵌卡片，**不注入章程、不加状态摘要、不改写流**。
 要教学行为，再装一个包即可：
 
 ```powershell
@@ -43,7 +43,7 @@ dsh plugin --profile tutor add "link:/path/to/socratic-tutor/plugin-socratic-per
 
 | 安装 | 效果 |
 |---|---|
-| 只装本包 | 14 个工具 + 策略卡/徽章，普通助手人格 |
+| 只装本包 | 16 个工具 + 策略卡/徽章，普通助手人格 |
 | 本包 + persona | 教学章程、每步状态摘要、引用/泄漏/单问硬拦截 |
 
 0.4.x 的 `persona: false` 配置项已移除——"装不装 persona 包"就是开关。
@@ -66,8 +66,12 @@ dsh plugin --profile tutor add "link:/path/to/socratic-tutor/plugin-socratic-per
 | `socratic_state` | 读取阶段、提示级别、尝试次数 |
 | `socratic_health` | sidecar 健康检查 |
 | `review_session` | 复盘当前会话：逐条判定、8 类错误、归因、复练卡（P3） |
+| `cards_due` | 取到期复习卡（FSRS 队列）：`GET /v1/cards/due?limit=`（1–50，默认 20），返回 `cards[]`（id/term/definition/lang/due/reps/lapses）；空队列 `ok:true` + 提示 |
+| `card_review` | 给复习卡评分：`POST /v1/cards/{id}/review`，`rating` 只能是 `again/hard/good/easy`；返回下次到期 `due` 与 `reps/lapses`；404/400 给出可操作 hint |
 
 引用卡：希腊命中显示页图；扫描本章回命中（`lang="page"`）显示章回缩略图 + 「打开章回」深链。
+
+REVIEW 阶段：先用 `cards_due` 取到期卡、逐张提问，学生作答后用 `card_review` 评分——不需要用 `pwsh` 调 HTTP，也不需要读 sidecar 源码。
 
 `view` 只允许 `student|tutor`；`answer_key` 由 sidecar 拒绝。
 
@@ -77,7 +81,7 @@ dsh plugin --profile tutor add "link:/path/to/socratic-tutor/plugin-socratic-per
 - 每个工具执行前探测 `/health`（缓存 5 s）：不可达时返回 `{"ok":false,"error":"sidecar_unreachable",...}`，不抛异常；
   `socratic_health` 例外，永远执行并报 `reachable:false`；
 - 与 sidecar 的完整边界见 `docs/SIDECAR-CONTRACT.md`（完整端点表，含 policy/channels/curriculum，任何人可据此实现自己的 sidecar）；
-- 契约测试：`node --test test/plugin.test.mjs`（不需要真 sidecar；含 `lexicon_lookup` 的请求参数、空结果与降级用例）。
+- 契约测试：`node --test test/plugin.test.mjs`（不需要真 sidecar；含 `lexicon_lookup` 与 `cards_due`/`card_review` 的请求参数、空结果、404/400 与降级用例）。
 
 ## 流式开关
 

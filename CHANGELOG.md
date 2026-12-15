@@ -8,6 +8,13 @@ dates, not commit dates.
 ## Repository
 
 ### 2026-12-15
+- `scripts/dogfood.ps1 -Action setup` now installs the local
+  `dsh-socratic-preset` bundle alongside the three socratic bundles and verifies
+  the composed tree (`preset-socratic`, `default: socratic`, coding presets and
+  non-teaching host tool rows disabled); `-Registry` still installs only the
+  published bundles. `scripts/publish_lint.py` now also lints
+  `plugin-socratic-curriculum` and `plugin-socratic-preset`; the CI plugin job
+  runs `test/preset.test.mjs`.
 - `scripts/dogfood.ps1 -Registry` pins the currently released bundles again
   (`dsh-socratic@0.5.5`, `dsh-socratic-persona@0.1.2`,
   `dsh-socratic-curriculum@0.1.3`) — it still pointed at 0.5.3 / 0.1.2 / 0.1.2.
@@ -317,6 +324,12 @@ dates, not commit dates.
 ## dsh-socratic
 
 ### 0.5.6 — unreleased
+- **`cards_due` / `card_review` tools (D9 follow-up).** Round 3 had no DSH tool for
+  the FSRS review queue, so the tutor read `main.py` and called `/v1/cards/*` with
+  `pwsh`. `cards_due(limit)` now lists due cards (`ok:true`, `count`, `cards`; an
+  empty queue stays `ok:true` with a hint) and `card_review(card_id, rating)` rates
+  one (`again|hard|good|easy`) and returns the next due/reps/lapses; 404/400 carry
+  actionable hints. 6 new plugin tests (19 total).
 - **`lexicon_lookup` tool (D9).** The tutor can now look a word up before
   explaining it: `q` (macronised, inflected, `-que`/`-ve`/`-ne` forms accepted),
   `area=dict|grammar`, optional `lang`, `limit`, `sense_limit`, `sense_chars`;
@@ -324,7 +337,7 @@ dates, not commit dates.
   an empty lookup read as a definition (`ok:false` + hint). The word card renders
   a clickable `参见：…` row for `cross_ref` and its `not_found` text/placeholder
   now say inflected/macronised forms are accepted. 4 new plugin tests, 1 new
-  client test (13 + 9).
+  client test (19 + 9 with the card tools above).
 - **Resume a teaching session whose DSH id changed (D8 P0-4).** A DSH session
   that was continued/seeded gets a new id while the sidecar state stays under
   the old one. `socratic_init`, `socratic_step` and `socratic_state` now accept
@@ -337,7 +350,7 @@ dates, not commit dates.
   and answer the student's last message first) instead of just "call
   socratic_init". `rubric` / `expected` descriptions say that they are
   `asked`-only and that `expected` accepts `A|B` alternatives. 2 new tests
-  (13 total together with the `lexicon_lookup` tests above).
+  (19 total together with the `lexicon_lookup` and card-tool tests above).
 
 ### 0.5.5 — 2026-12-14
 - **`socratic_step` forwards `expected`.** The state machine and the sidecar
@@ -483,6 +496,12 @@ dates, not commit dates.
   and re-issue `asked` as soon as `warnings` arrives (don't read sidecar source
   first), and list 2–4 paraphrase alternatives in `expected`. LEARN stage line
   follows the curriculum block order (glosses → grammar → walkthrough → retell).
+- **Tool boundary rule 16 (D9 follow-up).** Use the teaching tools (and their
+  descriptions / `docs/SIDECAR-CONTRACT.md`) only: no `read`/`grep`/`glob`/`pwsh`
+  on sidecar or plugin source, no direct `state.db` edits, no HTTP workarounds;
+  review cards go through `cards_due` / `card_review` (the REVIEW stage line says
+  so). This pairs with the new `dsh-socratic-preset` bundle, which removes those
+  tools from a teaching profile in the first place.
 - **The citation hard rewrite no longer swallows teaching text (D8 P0-3).**
   A locator anywhere in the reply now covers the whole message, so `soften`
   stops replacing sentence after sentence (dogfood turn 3 lost its `amō/amās/
@@ -574,3 +593,26 @@ dates, not commit dates.
   Without packs the tools answer `lessons: []` and the hook is inert.
 - 10 contract tests.
 - npm: https://www.npmjs.com/package/dsh-socratic-curriculum (0.1.0, OIDC + provenance).
+
+## dsh-socratic-preset
+
+### 0.1.0 — unreleased
+- **Tutor-only agent preset (D9 follow-up).** A configuration-only bundle for a
+  profile dedicated to teaching: it inserts the `socratic` agent preset (only
+  `@deepseek-ai/dsh-persona` + compaction), sets
+  `agent-preset-registry.default: socratic`, and disables the shipped coding
+  presets (`standard`, `chat`, `ptc`, `minimal`, `cordis`) plus the two
+  host-level non-teaching tool rows (`tool-agent-team` →
+  `list_agents`/`send_message`/`team_task_*`; `workspace-dependencies` →
+  `load_workspace_dependencies`). The three socratic bundles are Host-level
+  rows, so the teaching tools and hooks remain available. This closes the
+  dogfood round-3 finding that the default coding preset let the tutor read
+  sidecar source, edit `state.db`, and call HTTP with `pwsh`.
+- `scripts/dogfood.ps1 -Action setup` installs it in local-link mode and
+  verifies the composed tree (`preset-socratic` present, `default: socratic`,
+  five coding presets and the two host rows disabled); `-Registry` keeps the
+  three published bundles until this one is published.
+- Install **only** in a teaching profile: it is profile-scoped and disables the
+  coding presets there. Existing sessions keep the preset they started with;
+  open a new session. 5 contract tests (`test/preset.test.mjs`).
+- Not a release; no npm published yet.

@@ -8,6 +8,8 @@
   Actions:
     up       setup (idempotent), then boot the profile
     setup    create (or refresh) the profile and install/update the bundles
+             (tools, persona, curriculum, and the tutor-only preset bundle:
+             default preset `socratic`, no read/grep/pwsh tools)
     start    boot the profile; follow its log (Ctrl+C detaches, host keeps running)
     stop     stop the host started by `start`
     sidecar  start the sidecar in the foreground (skips when :PORT is healthy)
@@ -121,15 +123,35 @@ function Invoke-ProfileDump([string]$Name) {
   return $r.Output
 }
 
+# A row's own `disabled: true` is written at two-space indent after its config;
+# nested plugin rows are indented deeper, so the exact line distinguishes them.
+function Test-RowDisabled([string]$Dump, [string]$RowId) {
+  $lines = $Dump -split "`r?`n"
+  $start = -1
+  for ($i = 0; $i -lt $lines.Count; $i++) {
+    if ($lines[$i] -match ('^- id: ' + [regex]::Escape($RowId) + '\s*$')) { $start = $i; break }
+  }
+  if ($start -lt 0) { return $false }
+  for ($i = $start + 1; $i -lt $lines.Count; $i++) {
+    if ($lines[$i] -match '^- id: ') { break }
+    if ($lines[$i] -match '^  disabled: true\s*$') { return $true }
+  }
+  return $false
+}
+
 function Get-BundleSpecs {
   if ($Registry) {
+  # The tutor-only preset bundle is not published yet; -Registry keeps the
+  # three published bundles and no tool scope (add dsh-socratic-preset
+  # manually once it is published).
   return @('dsh-socratic@0.5.5', 'dsh-socratic-persona@0.1.2', 'dsh-socratic-curriculum@0.1.3')
   }
   $root = $Repo.Replace('\', '/')
   return @(
     "link:$root/plugin-socratic",
     "link:$root/plugin-socratic-persona",
-    "link:$root/plugin-socratic-curriculum"
+    "link:$root/plugin-socratic-curriculum",
+    "link:$root/plugin-socratic-preset"
   )
 }
 
@@ -159,7 +181,32 @@ function Invoke-Setup {
     ForEach-Object { $_.Matches } | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique)
   Write-Info ("rows: " + (($rows | ForEach-Object { $_.Trim() }) -join ' | '))
   Write-Info ("bundles: " + ($names -join ', '))
-  if ($names.Count -lt 3) { throw "expected 3 socratic bundles in the composed tree, got $($names.Count)" }
+  if ($names.Count -lt 3) {
+    throw "expected 3 socratic runtime bundles in the composed tree, got $($names.Count)"
+  }
+  if (-not $Registry) {
+    # The tutor-only preset bundle inserts preset-socratic, makes it the default
+    # and disables the shipped coding presets. Verify the composed tree, not
+    # just the package list: an override swallowed by a later layer would leave
+    # the tutor with read/grep/pwsh again.
+    if ($dump -notmatch 'id:\s*preset-socratic') {
+      throw "tutor preset row missing from the composed tree (is dsh-socratic-preset in dsh.profile.bundles?)"
+    }
+    if ($dump -notmatch 'default:\s*socratic') {
+      throw "agent-preset-registry default is not 'socratic' in the composed tree"
+    }
+    foreach ($preset in @('standard', 'chat', 'ptc', 'minimal', 'cordis')) {
+      if (-not (Test-RowDisabled $dump ('preset-' + $preset))) {
+        throw "shipped preset '$preset' is still enabled; the tutor could get coding tools back"
+      }
+    }
+    foreach ($row in @('tool-agent-team', 'workspace-dependencies')) {
+      if (-not (Test-RowDisabled $dump $row)) {
+        throw "host tool row '$row' is still enabled; it is not part of the teaching surface"
+      }
+    }
+    Write-Host "   OK: tutor preset 'socratic' is the default; coding presets and non-teaching host tools disabled (no read/grep/pwsh)." -ForegroundColor Green
+  }
   Write-Host "   OK: profile '$Profile' composes with the full teaching stack." -ForegroundColor Green
   Write-Info "next: scripts\dogfood.ps1 -Action sidecar   (in one terminal)"
   Write-Info "      scripts\dogfood.ps1 -Action start     (in another terminal)"

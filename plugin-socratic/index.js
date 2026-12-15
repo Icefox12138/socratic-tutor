@@ -364,6 +364,73 @@ export function apply(ctx, config) {
     },
   ));
 
+  // REVIEW phase FSRS queue. Before these two tools existed the tutor read
+  // sidecar/app/main.py and called /v1/cards/* through pwsh; the whole review
+  // loop now stays on the tool surface (queue -> ask -> rate -> next due).
+  ctx.tools.register(tool(
+    "cards_due",
+    "取到期复习卡（FSRS 队列）：返回 cards[]（id/term/definition/lang/due/reps/lapses）。" +
+      "REVIEW 阶段先取卡、逐张提问；学生作答后用 card_review 评分，不要用 pwsh 调 HTTP 或读源码。",
+    {
+      type: "object",
+      properties: {
+        limit: { type: "integer", minimum: 1, maximum: 50, description: "最多返回几张，默认 20" },
+      },
+      required: [],
+    },
+    async (args, exec) => {
+      const q = new URLSearchParams({ limit: String(args.limit || 20) });
+      const r = await call(config, "/v1/cards/due?" + q.toString(), { signal: exec?.signal });
+      if (!r.ok) {
+        const out = { ok: false, status: r.status, body: r.body };
+        if (r.status === 503) {
+          out.hint = "复习卡暂不可用（fsrs 未安装或 sidecar 不可用）；先继续正常课题，不要用 pwsh 调 HTTP 或读源码。";
+        }
+        return JSON.stringify(out);
+      }
+      const body = r.body && typeof r.body === "object" ? r.body : {};
+      const cards = Array.isArray(body.cards) ? body.cards : [];
+      const out = { ok: true, count: cards.length, cards };
+      if (!cards.length) out.hint = "没有到期卡：可直接 review_done 或继续正常课题。";
+      return JSON.stringify(out);
+    },
+  ));
+
+  ctx.tools.register(tool(
+    "card_review",
+    "给一张复习卡评分（FSRS）：rating 只能是 again|hard|good|easy；学生作答后立即调用，返回下次到期 due 与 reps/lapses；" +
+      "不要用 pwsh 调 HTTP 或读源码。",
+    {
+      type: "object",
+      properties: {
+        card_id: { type: "integer", minimum: 1, description: "cards_due 返回的卡 id" },
+        rating: { type: "string", enum: ["again", "hard", "good", "easy"], description: "学生作答后的评分" },
+      },
+      required: ["card_id", "rating"],
+    },
+    async (args, exec) => {
+      const r = await call(config, `/v1/cards/${Number(args.card_id)}/review`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ rating: String(args.rating || "") }),
+        signal: exec?.signal,
+      });
+      if (r.ok) {
+        const body = r.body && typeof r.body === "object" ? r.body : {};
+        return JSON.stringify({ ok: true, ...body });
+      }
+      if (r.status === 404) {
+        return JSON.stringify({ ok: false, status: 404, body: r.body,
+          hint: "卡片不存在：先用 cards_due 取当前卡 id。" });
+      }
+      if (r.status === 400) {
+        return JSON.stringify({ ok: false, status: 400, body: r.body,
+          hint: "rating 只能是 again/hard/good/easy。" });
+      }
+      return JSON.stringify({ ok: false, status: r.status, body: r.body });
+    },
+  ));
+
   ctx.tools.register(tool(
     "socratic_critic",
     "检查多问/泄漏/无引用；若 flags 含 multi_question，用 rewrite.text 作为最终回复。",
@@ -483,6 +550,7 @@ export function apply(ctx, config) {
   ));
 
   console.error("[dsh-socratic] registered kb_search/kb_read/chapter_lookup/cite_verify/"
-    + "lexicon_lookup/compute_math/ptc_calc/review_session/socratic_critic/socratic_health/"
+    + "lexicon_lookup/compute_math/ptc_calc/review_session/cards_due/card_review/"
+    + "socratic_critic/socratic_health/"
     + "socratic_init/socratic_state/socratic_step");
 }

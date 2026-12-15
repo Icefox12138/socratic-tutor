@@ -71,10 +71,10 @@ test("apply registers the charter, the pre-step hook and the stream hook", () =>
 
 // ── charter ──────────────────────────────────────────────────────────────────
 
-test("the charter keeps fifteen rules and the locator requirement", () => {
+test("the charter keeps sixteen rules and the locator requirement", () => {
   const lines = charterText().split("\n");
-  assert.equal(lines.length, 19, "intro + 规则： + 15 rules + 2 stage lines");
-  for (let i = 1; i <= 15; i += 1) {
+  assert.equal(lines.length, 20, "intro + 规则： + 16 rules + 2 stage lines");
+  for (let i = 1; i <= 16; i += 1) {
     assert.ok(lines.some((l) => l.startsWith(i + ") ")), "missing rule " + i);
   }
   const rule = (n) => lines.find((l) => l.startsWith(n + ") "));
@@ -88,11 +88,16 @@ test("the charter keeps fifteen rules and the locator requirement", () => {
     "14) 生词先释义：讲解新文本时按课程块的顺序先过词义——每个首次出现的实词先给「词形 → 词元 + 中文义（词性/简注）」，再讲性数格/句法；只报性数格/句法而不给词义视为讲解不完整。课内词表/词义表已有的先用；其余用 lexicon_lookup 查词形（可带长音符、变格形、-que/-ve/-ne 结尾），gloss 仅为参见条目时看 cross_ref 或再查其 headword；查不到就说「词条未收」，再给书注或上下文义，不得编造释义。");
   assert.equal(rule(15),
     "15) 词义与词形断言当场核对：学生只答对结构但词义说错（如把 tenuēre 说成“建立”）必须当场纠正，迁移题也一样；讲解词义不要用“因……而……”这类占位式释义充当最终义；自己讲性数格/一致关系前先对照课内资料或 lexicon_lookup，并与自己前面已确认的结论保持一致。");
+  assert.equal(rule(16),
+    "16) 工具边界：只用教学工具（socratic_*、kb_*、lexicon_lookup、cards_due/card_review、curriculum_* 等）及其说明/契约文档工作；不得用 read/grep/glob/pwsh 查 sidecar 或插件源码，不得直接改 state.db，也不得用 pwsh/HTTP 绕过工具。复习用 cards_due 取到期卡、card_review 评分（again/hard/good/easy）；遇到 warnings 或工具报错先按提示重试，或如实告诉学生。");
   const all = charterText();
   for (const needle of ["L4", "kb_search", "answer_key", "locator", "socratic_init", "LEARN",
-    "REVIEW", "warnings", "TRANSFER", "404", "lexicon_lookup", "cross_ref", "生词先释义"]) {
+    "REVIEW", "warnings", "TRANSFER", "404", "lexicon_lookup", "cross_ref", "生词先释义",
+    "cards_due", "card_review", "state.db", "read/grep"]) {
     assert.ok(all.includes(needle), "charter lost " + needle);
   }
+  const review = lines.find((l) => l.startsWith("阶段：REVIEW"));
+  assert.ok(review.includes("cards_due") && review.includes("card_review"), review);
 });
 
 // ── stream switch ────────────────────────────────────────────────────────────

@@ -62,10 +62,10 @@ test("registers the full tool surface", () => {
   for (const want of ["kb_search", "kb_read", "lexical_search", "chapter_lookup",
     "cite_verify", "compute_math", "ptc_calc", "review_session",
     "socratic_critic", "socratic_health", "socratic_init", "socratic_state",
-    "socratic_step", "lexicon_lookup"]) {
+    "socratic_step", "lexicon_lookup", "cards_due", "card_review"]) {
     assert.ok(names.includes(want), "missing " + want);
   }
-  assert.equal(tools.length, 14);
+  assert.equal(tools.length, 16);
 });
 
 test("the tools bundle registers no teaching behaviour", () => {
@@ -263,4 +263,153 @@ test("lexicon_lookup degrades when the sidecar is down", async () => {
   assert.equal(out.error, "sidecar_unreachable");
   assert.equal(out.tool, "lexicon_lookup");
   assert.match(out.hint, /sidecar/);
+});
+
+// Review cards: the GET queue and the POST rating are the two calls the tutor
+// used to make through pwsh / sidecar source; record each request so the URL,
+// method and body are asserted, not just the parsed output.
+function cardsFetch(respond) {
+  const seen = [];
+  globalThis.fetch = async (url, init) => {
+    const u = String(url);
+    if (u.endsWith("/health")) {
+      return { ok: true, status: 200, text: async () => "{}" };
+    }
+    if (!u.includes("/v1/cards/")) {
+      return { ok: true, status: 200, text: async () => "{}", arrayBuffer: async () => new ArrayBuffer(1) };
+    }
+    seen.push({ url: u, init: init || {} });
+    return await respond(u, init || {});
+  };
+  return seen;
+}
+
+test("cards_due lists the FSRS queue and forwards limit (default 20, override)", async () => {
+  const body = { cards: [
+    { id: 7, term: "arma", definition: "武器", lang: "latin",
+      due: "2026-12-15T10:00:00Z", reps: 2, lapses: 0 },
+  ] };
+  const seen = cardsFetch(async () => ({
+    ok: true, status: 200, text: async () => JSON.stringify(body),
+  }));
+  const { byName } = harness("http://127.0.0.1:8765");
+  const params = byName.cards_due.parameters;
+  assert.equal(params.properties.limit.minimum, 1);
+  assert.equal(params.properties.limit.maximum, 50);
+  assert.deepEqual(params.required, []);
+
+  const out = JSON.parse(await byName.cards_due.execute({}, {}));
+  const first = new URL(seen[0].url);
+  assert.equal(first.pathname, "/v1/cards/due");
+  assert.equal(first.searchParams.get("limit"), "20");
+  assert.equal(seen[0].init.method, undefined, "cards_due is a GET");
+  assert.equal(out.ok, true);
+  assert.equal(out.count, 1);
+  assert.equal(out.cards[0].id, 7);
+  assert.equal(out.cards[0].term, "arma");
+
+  const out2 = JSON.parse(await byName.cards_due.execute({ limit: 5 }, {}));
+  const second = new URL(seen[1].url);
+  assert.equal(second.searchParams.get("limit"), "5");
+  assert.equal(out2.count, 1);
+});
+
+test("card_review POSTs the rating to /v1/cards/{id}/review", async () => {
+  const body = { card: { id: 7 }, due: "2026-12-16T08:00:00Z", reps: 3, lapses: 0 };
+  const seen = cardsFetch(async () => ({
+    ok: true, status: 200, text: async () => JSON.stringify(body),
+  }));
+  const { byName } = harness("http://127.0.0.1:8765");
+  const params = byName.card_review.parameters;
+  assert.equal(params.properties.card_id.minimum, 1);
+  assert.deepEqual(params.properties.rating.enum, ["again", "hard", "good", "easy"]);
+  assert.deepEqual(params.required, ["card_id", "rating"]);
+
+  const out = JSON.parse(await byName.card_review.execute({ card_id: 7, rating: "good" }, {}));
+  assert.equal(seen.length, 1);
+  assert.equal(seen[0].url, "http://127.0.0.1:8765/v1/cards/7/review");
+  assert.equal(seen[0].init.method, "POST");
+  assert.equal(seen[0].init.headers["Content-Type"], "application/json");
+  assert.deepEqual(JSON.parse(seen[0].init.body), { rating: "good" });
+  assert.equal(out.ok, true);
+  assert.equal(out.due, "2026-12-16T08:00:00Z");
+  assert.equal(out.reps, 3);
+  assert.equal(out.lapses, 0);
+});
+
+test("cards_due reports an empty queue as ok:true with a continue hint", async () => {
+  cardsFetch(async () => ({
+    ok: true, status: 200, text: async () => JSON.stringify({ cards: [] }),
+  }));
+  const { byName } = harness("http://127.0.0.1:8765");
+  const out = JSON.parse(await byName.cards_due.execute({}, {}));
+  assert.equal(out.ok, true, "an empty queue is not an error");
+  assert.equal(out.count, 0);
+  assert.deepEqual(out.cards, []);
+  assert.match(out.hint, /没有到期卡/);
+  assert.match(out.hint, /review_done|继续正常课题/);
+});
+
+test("card_review turns 404 and 400 into actionable hints", async () => {
+  let status = 404;
+  let body = { detail: "card 99 not found" };
+  cardsFetch(async () => ({
+    ok: false, status, text: async () => JSON.stringify(body),
+  }));
+  const { byName } = harness("http://127.0.0.1:8765");
+  const missing = JSON.parse(await byName.card_review.execute(
+    { card_id: 99, rating: "good" }, {},
+  ));
+  assert.equal(missing.ok, false);
+  assert.equal(missing.status, 404);
+  assert.equal(missing.body.detail, "card 99 not found");
+  assert.match(missing.hint, /cards_due/);
+  assert.match(missing.hint, /卡片不存在/);
+
+  status = 400;
+  body = { detail: "rating must be one of again/hard/good/easy" };
+  const bad = JSON.parse(await byName.card_review.execute(
+    { card_id: 7, rating: "meh" }, {},
+  ));
+  assert.equal(bad.ok, false);
+  assert.equal(bad.status, 400);
+  assert.match(bad.hint, /again\/hard\/good\/easy/);
+});
+
+test("card tools pass non-200 status/body through (503 gets an fsrs hint)", async () => {
+  let reply = {
+    ok: false, status: 503,
+    text: async () => JSON.stringify({ detail: "fsrs not installed" }),
+  };
+  cardsFetch(async () => reply);
+  const { byName } = harness("http://127.0.0.1:8765");
+  const unavailable = JSON.parse(await byName.cards_due.execute({}, {}));
+  assert.equal(unavailable.ok, false);
+  assert.equal(unavailable.status, 503);
+  assert.equal(unavailable.body.detail, "fsrs not installed");
+  assert.match(unavailable.hint, /fsrs|不可用/);
+
+  reply = { ok: false, status: 500, text: async () => JSON.stringify({ detail: "boom" }) };
+  const failed = JSON.parse(await byName.card_review.execute(
+    { card_id: 7, rating: "good" }, {},
+  ));
+  assert.equal(failed.ok, false);
+  assert.equal(failed.status, 500);
+  assert.equal(failed.body.detail, "boom");
+  assert.equal(failed.hint, undefined, "only 404/400 carry rating hints");
+});
+
+test("card tools degrade when the sidecar is down", async () => {
+  downFetch();
+  const { byName } = harness("http://127.0.0.1:8765");
+  for (const [name, args] of [
+    ["cards_due", {}],
+    ["card_review", { card_id: 7, rating: "good" }],
+  ]) {
+    const out = JSON.parse(await byName[name].execute(args, {}));
+    assert.equal(out.ok, false, name);
+    assert.equal(out.error, "sidecar_unreachable", name);
+    assert.equal(out.tool, name);
+    assert.match(out.hint, /sidecar/, name);
+  }
 });

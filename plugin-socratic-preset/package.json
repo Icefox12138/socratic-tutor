@@ -1,0 +1,42 @@
+{
+  "name": "dsh-socratic-preset",
+  "version": "0.1.0",
+  "private": false,
+  "description": "Tutor-only agent preset for dsh-socratic: default 'socratic' preset with no coding tools (no read/grep/pwsh), installed only in teaching profiles",
+  "keywords": [
+    "dsh-plugin",
+    "socratic",
+    "tutor",
+    "preset"
+  ],
+  "license": "MIT",
+  "type": "module",
+  "main": "index.js",
+  "files": [
+    "index.js",
+    "cordis.patch.yml",
+    "README.md"
+  ],
+  "exports": {
+    ".": "./index.js",
+    "./package.json": "./package.json"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "engines": {
+    "dsh": ">=0.2.1-rc.2 <0.3.0-0 || >=0.2.2-rc.2 <0.3.0-0 || >=0.3.0-rc.1 <0.4.0-0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Icefox12138/socratic-tutor.git",
+    "directory": "plugin-socratic-preset"
+  },
+  "homepage": "https://github.com/Icefox12138/socratic-tutor/tree/main/plugin-socratic-preset#readme",
+  "bugs": {
+    "url": "https://github.com/Icefox12138/socratic-tutor/issues"
+  },
+  "author": "Icefox12138"
+}

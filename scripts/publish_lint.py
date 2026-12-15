@@ -122,12 +122,11 @@ def main():
     pkgs_dir = os.path.join(repo, "packages")
     roots = [os.path.join(pkgs_dir, d) for d in sorted(os.listdir(pkgs_dir))
              if os.path.isdir(os.path.join(pkgs_dir, d))]
-    plugin = os.path.join(repo, "plugin-socratic")
-    if os.path.isdir(plugin):
-        roots.append(plugin)
-    persona = os.path.join(repo, "plugin-socratic-persona")
-    if os.path.isdir(persona):
-        roots.append(persona)
+    for extra in ("plugin-socratic", "plugin-socratic-persona",
+                  "plugin-socratic-curriculum", "plugin-socratic-preset"):
+        p = os.path.join(repo, extra)
+        if os.path.isdir(p):
+            roots.append(p)
 
     rows = []
     if args.scope in ("artifacts", "all"):

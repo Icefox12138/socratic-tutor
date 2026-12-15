@@ -100,3 +100,9 @@ jobs:
       - name: curriculum syntax check
         working-directory: plugin-socratic-curriculum
         run: node --check index.js && node --check lib/transport.js
+      - name: preset contract tests
+        working-directory: plugin-socratic-preset
+        run: node --test test/preset.test.mjs
+      - name: preset syntax check
+        working-directory: plugin-socratic-preset
+        run: node --check index.js

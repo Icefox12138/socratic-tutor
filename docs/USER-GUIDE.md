@@ -12,7 +12,7 @@
 
 ```
 你的书库 ──(另一套管线)──► RAG 数据库 ──► sidecar ──► 插件 / MCP ──► 你
-                            search.db      FastAPI      14 个工具
+                            search.db      FastAPI      16 个工具
                             vectors/*.npy
 ```
 
@@ -20,7 +20,8 @@
 
 | 组件 | 形态 | 装法 |
 |---|---|---|
-| `dsh-socratic` | DSH 插件（14 个工具 + 卡片），**不含教学人格** | `dsh plugin add dsh-socratic` |
+| `dsh-socratic` | DSH 插件（16 个工具 + 卡片），**不含教学人格** | `dsh plugin add dsh-socratic` |
+| `dsh-socratic-preset` | 教学 profile 专用：默认 `socratic` preset，去掉 `read/grep/pwsh` 等编码工具（仅装在教学 profile） | `dsh plugin add dsh-socratic-preset` |
 | `dsh-socratic-persona` | 教学层（章程 / 每步摘要 / 流改写），**作用于整个 profile** | `dsh plugin add dsh-socratic-persona` |
 | `socratic-mcp` | MCP server（任意 host） | `pip install socratic-mcp` |
 | `sidecar` | 本地 FastAPI 服务 | engine 已提供 PyPI 打包（`socratic-sidecar` 0.3.0，发布工作流就绪；PyPI 项目首发布后即可 `uvx` 安装）；当前可从源码跑 |
@@ -149,7 +150,7 @@ pip install socratic-mcp
 }
 ```
 
-### 5.3 14 个工具
+### 5.3 16 个工具
 
 | 工具 | 用途 |
 |---|---|
@@ -157,6 +158,8 @@ pip install socratic-mcp
 | `kb_read` | 按 chunk id 读原文 |
 | `lexical_search` | grep 精确串 / lemma 词形归并；引文、人名、公式核验 |
 | `lexicon_lookup` | 查词典/语法词条（词形→词元→词条；变格形、长音符、`-que/-ve/-ne`、J/I 拼写可查）；`gloss` 为参见条目时看 `cross_ref`；`area=grammar` 查 `§N`；查不到返回 `not_found`，不编造 |
+| `cards_due` | 取到期复习卡（FSRS 队列）；REVIEW 阶段先取卡、逐张提问 |
+| `card_review` | 给复习卡评分（`again`/`hard`/`good`/`easy`）并返回下次到期时间 |
 | `chapter_lookup` | 「卷3」「第7回」或标题片段 → 页码范围；给 page 则反查章回 |
 | `cite_verify` | 校验引用：给 `quote` 走页内文本比对（纯文本模式可用）；不给则取页图 |
 | `compute_math` | SymPy 符号 / SciPy 数值 / pint 单位 / control / 可选 Wolfram/Lean；不可用后端返回 503 |
