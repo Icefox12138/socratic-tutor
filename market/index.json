@@ -274,6 +274,29 @@
         }
       ],
       "icon": "curriculum-icon.png"
+    },
+    {
+      "name": "dsh-socratic-preset",
+      "title": "Socratic Tutor Preset",
+      "description": {
+        "en": "Tutor-only agent preset for a teaching profile: inserts the `socratic` preset (persona + compaction only), makes it the default and disables the shipped coding presets, so the tutor gets the teaching tool surface and no file/shell/web tools. Also disables the host-level non-teaching tool rows. Install only in a dedicated teaching profile.",
+        "zh": "教学专用 agent preset：插入只含人格壳与压缩的 `socratic` preset 并设为默认，禁用自带编码 preset，让 tutor 只有教学工具、没有文件/终端/网页工具，并禁用 host 级非教学工具行。只装专用教学 profile。"
+      },
+      "homepage": "https://github.com/Icefox12138/socratic-tutor/tree/main/plugin-socratic-preset",
+      "author": "Icefox12138",
+      "versions": [
+        {
+          "version": "0.1.0",
+          "source": {
+            "type": "npm"
+          },
+          "engines": {
+            "dsh": ">=0.2.1-rc.2 <0.3.0-0 || >=0.2.2-rc.2 <0.3.0-0 || >=0.3.0-rc.1 <0.4.0-0"
+          },
+          "publishTimestamp": 1797332456
+        }
+      ],
+      "icon": "icon.png"
     }
   ]
 }
