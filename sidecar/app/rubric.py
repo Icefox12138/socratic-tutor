@@ -17,6 +17,9 @@ ASK_VERBS = ("说明", "指出", "说出", "写出", "列出", "举出", "概括
              "解释", "判断", "答出", "回答", "翻译")
 #: "分别" / "各自" / "至少两件" add one more requirement even without a "？".
 PART_MARK = re.compile(r"分别|各自|至少.{0,4}[两二三四五1-9]")
+#: An interrogative joined to the previous clause with "、" or a comma:
+#: "第几人称、什么数？" asks two things in one sentence (D8 P1-7).
+JOINED_ASK = re.compile(r"[、，,;；]\s*(?:什么|哪|几|多少|为何|为什么|谁|是否|如何)")
 
 
 def points(rubric):
@@ -31,7 +34,8 @@ def points(rubric):
 def asks(question):
     """How many things the question text asks for, at least 1.
 
-    Question marks plus one per imperative verb plus "分别/各自/至少两…".
+    Question marks plus one per imperative verb plus "分别/各自/至少两…" plus
+    one per interrogative joined with "、"/"，" ("第几人称、什么数？" is two).
     Deliberately rough: it only has to notice that "主动词是哪一个词？" is one
     ask while "是什么格？表示什么关系？与哪个词搭配？" is three.
     """
@@ -39,6 +43,7 @@ def asks(question):
     count = text.count("？") + text.count("?")
     count += sum(1 for verb in ASK_VERBS if verb in text)
     count += len(PART_MARK.findall(text))
+    count += len(JOINED_ASK.findall(text))
     return max(1, count)
 
 

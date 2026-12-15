@@ -108,3 +108,46 @@ test("socratic_step forwards expected so one-token answers can be accepted", asy
   assert.equal(bodies[0].rubric, "cano");
   assert.equal(bodies[0].text, "主动词是哪个词？");
 });
+
+test("the state tools accept an explicit session_id to resume a seeded session", async () => {
+  const steps = [];
+  const urls = [];
+  globalThis.fetch = async (url, init) => {
+    urls.push(String(url));
+    if (String(url).endsWith("/v1/state/step")) steps.push(JSON.parse(init.body));
+    return { ok: true, status: 200, text: async () => "{}", arrayBuffer: async () => new ArrayBuffer(1) };
+  };
+  const { byName } = harness("http://127.0.0.1:8765");
+  // the DSH session id is new after a continue; the old teaching session still exists
+  const exec = { agent: { session: { id: "session-new" } } };
+  await byName.socratic_state.execute({ session_id: "session-old" }, exec);
+  await byName.socratic_step.execute(
+    { event: "answer", text: "canō", session_id: "session-old" }, exec,
+  );
+  assert.ok(urls.some((u) => u.endsWith("/v1/state/session-old")), urls.join(","));
+  assert.equal(steps.length, 1);
+  assert.equal(steps[0].session_id, "session-old");
+  // without the override the derived DSH session id is still used
+  await byName.socratic_state.execute({}, exec);
+  assert.ok(urls.some((u) => u.endsWith("/v1/state/session-new")), urls.join(","));
+});
+
+test("socratic_step no longer exposes result and explains a 404 recovery", async () => {
+  globalThis.fetch = async (url) => {
+    if (String(url).endsWith("/v1/state/step")) {
+      return { ok: false, status: 404, text: async () => JSON.stringify({ detail: "session not initialized" }) };
+    }
+    return { ok: true, status: 200, text: async () => "{}", arrayBuffer: async () => new ArrayBuffer(1) };
+  };
+  const { byName } = harness("http://127.0.0.1:8765");
+  const params = byName.socratic_step.parameters.properties;
+  assert.equal(params.result, undefined, "rule 8: the tutor must not fill the verdict");
+  assert.ok(params.session_id, "missing session_id override");
+  const out = JSON.parse(await byName.socratic_step.execute(
+    { event: "answer", text: "canō" }, {},
+  ));
+  assert.equal(out.ok, false);
+  assert.equal(out.status, 404);
+  assert.ok(out.hint.includes("session_id"), out.hint);
+  assert.ok(out.hint.includes("学生"), out.hint);
+});

@@ -736,13 +736,20 @@ def state_step(body: StateStepIn):
     ev = None
     ev_id = None
     m = None
+    ignored = []
     if body.event == "answer":
+        # The grading key is the one recorded with the question. Accepting a
+        # rubric/expected override here let a tutor loosen the rubric after
+        # seeing the answer (D8 P1-6); it is ignored and reported instead.
+        if body.rubric and body.rubric != s.rubric:
+            ignored.append("rubric")
+        if body.expected and body.expected != s.expected:
+            ignored.append("expected")
         if body.result:
             result = body.result
         else:
             ev = evaluator.evaluate(s.question or s.concept, body.text or "",
-                                    rubric=body.rubric or s.rubric,
-                                    expected=body.expected or s.expected)
+                                    rubric=s.rubric, expected=s.expected)
             result = ev["result"]
         if ev is None:
             ev = {"result": result, "confidence": 1.0, "misconceptions": [],
@@ -753,9 +760,13 @@ def state_step(body: StateStepIn):
         result = body.result
     try:
         out = state_machine.step(s, body.event, result, text=body.text,
-                                 rubric=body.rubric, expected=body.expected)
+                                 rubric=body.rubric if body.event == "asked" else None,
+                                 expected=body.expected if body.event == "asked" else None)
     except state_machine.InvalidTransition as e:
         raise HTTPException(status_code=409, detail=str(e))
+    if ignored:
+        out["warnings"] = (out.get("warnings") or []) + [
+            "answer 忽略覆盖的 %s；按当前问题的 rubric/expected 判定" % "/".join(ignored)]
     if body.event == "answer":
         m = learner.record(s.concept or "未设定", result, revealed=s.revealed)
         s.mastery = m["after"]
@@ -765,7 +776,8 @@ def state_step(body: StateStepIn):
         out["evaluation_id"] = ev_id
     state_store.append_event(s.session_id, body.event, {
         "event": body.event, "result": result, "text": body.text,
-        "rubric": body.rubric, "expected": body.expected,
+        "rubric": s.rubric if body.event == "answer" else body.rubric,
+        "expected": s.expected if body.event == "answer" else body.expected,
         "evaluation": ev, "evaluation_id": ev_id, "mastery": m,
     }, s)
     _SESSIONS[body.session_id] = s

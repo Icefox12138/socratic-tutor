@@ -21,6 +21,15 @@ class TestRubric(unittest.TestCase):
         self.assertEqual(rubric.asks("请至少说出两件"), 2)
         self.assertGreaterEqual(rubric.asks(""), 1)
 
+    def test_a_joined_interrogative_counts_as_a_second_ask(self):
+        """`canō 是第几人称、什么数？` asks two things in one sentence (D8 P1-7)."""
+        self.assertEqual(rubric.asks("canō 是第几人称、什么数？"), 2)
+        self.assertEqual(rubric.asks("它是什么格、什么数？"), 2)
+        # "哪个词" is not joined to another clause: still one ask
+        self.assertEqual(rubric.asks("第 1 行的主动词是哪个词？"), 1)
+        self.assertEqual(
+            rubric.warnings("canō 是第几人称、什么数？", "第一人称；单数"), [])
+
     def test_slash_is_reported(self):
         warns = rubric.warnings("哪两件事？分别是什么？", "A / B")
         self.assertTrue(any("不是评分点分隔符" in w for w in warns), warns)

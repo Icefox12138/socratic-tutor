@@ -12,9 +12,9 @@ development session can install the tools without being turned into a student.
 
 | Hook | Effect |
 |---|---|
-| `systemPrompt` section `socratic:charter`, order 120 | 10 rules: no answer before L4, one question per turn, every factual claim needs a `kb_search` citation with a locator, never reveal `answer_key` |
-| `agent/pre-step` | prefixes the sidecar's state summary (`【状态摘要】阶段=…`) so the model never has to remember the state machine |
-| `llm/stream` | buffers the reply, then rewrites: uncited factual sentences → "尚未核验"; answer leaks → withheld; multiple questions → only the first is kept |
+| `systemPrompt` section `socratic:charter`, order 120 | 13 rules: no answer before L4, one question per turn, every factual claim needs a `kb_search` citation with a locator, never reveal `answer_key`, question/rubric same granularity, 404 recovery (retry with the old session id or rebuild and answer the student first), TRANSFER questions recorded with `asked` |
+| `agent/pre-step` | prefixes the sidecar's state summary (`【状态摘要】阶段=…`) so the model never has to remember the state machine; a 404 injects a "no teaching state for this session" hint instead (old session id, or rebuild and answer the student's last message first) |
+| `llm/stream` | buffers the reply, then rewrites: when the whole message has no locator, runs of uncited factual sentences collapse into one "尚未核验" note (a locator anywhere covers the whole message; `mark` appends a note instead); answer leaks → withheld; multiple questions → only the first is kept |
 
 All three act at Host level and therefore apply to **every session in the
 profile**. That is the reason for the split: there is no per-session switch.
@@ -43,8 +43,9 @@ untouched — it costs the interception, so use it for demos only.
 | `SOCRATIC_LEAK_MODE` | `soften` | `soften` / `mark` / `off` (L4+ always passes) |
 | `SOCRATIC_DEBUG` | off | `1` writes `persona.log` next to this package |
 
-The sidecar is optional: with it down the summary falls back to
-`【状态摘要】阶段=ALIGN…` and everything else still works.
+The sidecar is optional: with it down (or on a non-404 error) the summary falls
+back to `【状态摘要】阶段=ALIGN…`; a 404 (fresh session or a changed DSH session
+id) injects the missing-state hint instead, and everything else still works.
 
 ## Tests
 
@@ -52,6 +53,8 @@ The sidecar is optional: with it down the summary falls back to
 node --test --test-isolation=none test/persona.test.mjs
 ```
 
-13 tests, no sidecar and no live session needed: charter wording, the stream
-switch, rewriting of uncited / cited / non-teaching streams, and the pre-step
-summary with the sidecar up, down, or with no `next()` call.
+19 tests, no sidecar and no live session needed: charter wording (13 rules), the
+stream switch, rewriting of uncited / cited / non-teaching streams (including
+whole-message citation scope and collapsing consecutive claims), and the
+pre-step summary with the sidecar up, returning 404, erroring, down, or with no
+`next()` call.

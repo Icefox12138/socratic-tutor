@@ -7,6 +7,11 @@ dates, not commit dates.
 
 ## Repository
 
+### 2026-12-15
+- `scripts/dogfood.ps1 -Registry` pins the currently released bundles again
+  (`dsh-socratic@0.5.5`, `dsh-socratic-persona@0.1.2`,
+  `dsh-socratic-curriculum@0.1.3`) — it still pointed at 0.5.3 / 0.1.2 / 0.1.2.
+
 ### 2026-11-11
 - Compute moved to the standalone **calcbox** package (MIT). `sidecar/app/compute.py`
   is now a thin adapter; `compute_worker.py` and `sandbox_policy.py` are gone.
@@ -37,7 +42,22 @@ dates, not commit dates.
   filtered rows when the raw-character SQL prefilter finds nothing. A query
   that already matches raw text does not scan folded variants — a documented
   limitation that a mixed macronised/unmacronised library can hit. 4 new tests.
-- 440 tests.
+- **The grading key is fixed when the question is asked (D8 P1-6).**
+  `answer` events no longer accept a `rubric` / `expected` override: the
+  evaluator uses the state's values, and a differing override comes back as a
+  `warnings` entry instead of silently loosening the key after the learner
+  answered (a tutor did exactly that in the dogfood round). `asked` is now
+  allowed in `TRANSFER`, so the transfer question can be recorded through
+  `asked` rather than smuggled in on the answer event; the transfer action says
+  so.
+- **`expected` accepts `A|B` alternatives (D8 P1-5).** One correct answer can be
+  a form or the term for it (`词尾|-ō`); any alternative matches after folding,
+  before falling back to the rubric.
+- **The scope warning survives the step that raised it (D8 P1-7).** `asked`
+  stores it on the state (`scope_warning`) and `summary` carries it as
+  `注意=…` until a properly scoped `asked` clears it. `asks()` also counts
+  interrogatives joined with `、`/`，` ("第几人称、什么数？" is two, not one).
+- 451 tests.
 
 ### 0.3.5 — 2026-12-14
 - **A correct answer is no longer graded wrong for its diacritics.** The rule
@@ -273,6 +293,21 @@ dates, not commit dates.
 
 ## dsh-socratic
 
+### 0.5.6 — unreleased
+- **Resume a teaching session whose DSH id changed (D8 P0-4).** A DSH session
+  that was continued/seeded gets a new id while the sidecar state stays under
+  the old one. `socratic_init`, `socratic_step` and `socratic_state` now accept
+  an optional `session_id` override, so the tutor can carry on with the old
+  teaching session it saw in earlier tool results; without the override the
+  derived DSH id is still used.
+- **`socratic_step` no longer exposes `result`.** The verdict is the sidecar's
+  (rule 8); the field stays server-side for manual testing only. A 404 now
+  returns a recovery hint (resume with the old `session_id`, otherwise rebuild
+  and answer the student's last message first) instead of just "call
+  socratic_init". `rubric` / `expected` descriptions say that they are
+  `asked`-only and that `expected` accepts `A|B` alternatives. 2 new tests
+  (9 total).
+
 ### 0.5.5 — 2026-12-14
 - **`socratic_step` forwards `expected`.** The state machine and the sidecar
   already accepted the field, but the tool schema did not declare it, so a tutor
@@ -404,6 +439,21 @@ dates, not commit dates.
 - `files` whitelist so screenshots, logs and tests never enter the tarball.
 
 ## dsh-socratic-persona
+
+### 0.1.3 — unreleased
+- **The citation hard rewrite no longer swallows teaching text (D8 P0-3).**
+  A locator anywhere in the reply now covers the whole message, so `soften`
+  stops replacing sentence after sentence (dogfood turn 3 lost its `amō/amās/
+  amat` block and showed the same "尚未核验" line five times). When a message
+  has no locator at all, each run of uncited factual sentences collapses into
+  one declaration. `FACT` drops the over-broad 表示 / 说明 / 列出.
+- **A 404 from `/v1/state/…` injects a missing-state hint** (`MISSING_SUMMARY`)
+  instead of the misleading "阶段=ALIGN；概念=未设定" default: try the old
+  teaching `session_id` from context, otherwise rebuild and answer the
+  student's last message first (D8 P0-4). Other failures keep the old fallback.
+- **Charter rules 11–13**: question/rubric granularity (heed `warnings`;
+  `expected` may list `A|B`; `answer` cannot loosen the rubric), 404 recovery,
+  and recording TRANSFER questions with `asked`. 6 new tests (19 total).
 
 ### 0.1.2 — 2026-12-14
 - Same `engines.dsh` widening as the tools bundle (`|| >=0.3.0-rc.1 <0.4.0-0`).

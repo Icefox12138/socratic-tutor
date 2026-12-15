@@ -3,12 +3,21 @@ import assert from "node:assert/strict";
 import { test, beforeEach } from "node:test";
 
 import {
-  apply, charterText, DEFAULT_SUMMARY, makePreStepHandler, makeStreamHandler,
+  apply, charterText, DEFAULT_SUMMARY, MISSING_SUMMARY, makePreStepHandler, makeStreamHandler,
 } from "../index.js";
 import { rewrites, streamMode } from "../lib/stream-mode.js";
 
 function downFetch() {
   globalThis.fetch = async () => { throw new Error("ECONNREFUSED 127.0.0.1:8765"); };
+}
+
+function statusFetch(status) {
+  const payload = { detail: { code: "http_" + status } };
+  globalThis.fetch = async () => ({
+    ok: false, status,
+    json: async () => payload,
+    text: async () => JSON.stringify(payload),
+  });
 }
 
 function upFetch(bodies) {
@@ -17,6 +26,18 @@ function upFetch(bodies) {
     const body = bodies[path.split("?")[0]] || {};
     return { ok: true, status: 200, json: async () => body, text: async () => JSON.stringify(body) };
   };
+}
+
+/** Drive a plain teaching stream through the handler and collect its text. */
+async function rewriteThroughStream(text) {
+  const handler = makeStreamHandler(() => true);
+  const src = (async function* () {
+    yield { type: "text-delta", index: 0, text };
+    yield { type: "block-end", index: 0, block: { type: "text", text } };
+  })();
+  const chunks = [];
+  for await (const c of handler({ tools: [{ name: "kb_search" }] }, () => src)) chunks.push(c);
+  return chunks.filter((c) => c.type === "text-delta").map((c) => c.text).join("");
 }
 
 beforeEach(() => { downFetch(); });
@@ -50,14 +71,22 @@ test("apply registers the charter, the pre-step hook and the stream hook", () =>
 
 // ── charter ──────────────────────────────────────────────────────────────────
 
-test("the charter keeps ten rules and the locator requirement", () => {
+test("the charter keeps thirteen rules and the locator requirement", () => {
   const lines = charterText().split("\n");
-  assert.equal(lines.length, 14, "intro + 规则： + 10 rules");
-  for (let i = 1; i <= 10; i += 1) {
+  assert.equal(lines.length, 17, "intro + 规则： + 13 rules + 2 stage lines");
+  for (let i = 1; i <= 13; i += 1) {
     assert.ok(lines.some((l) => l.startsWith(i + ") ")), "missing rule " + i);
   }
+  const rule = (n) => lines.find((l) => l.startsWith(n + ") "));
+  assert.equal(rule(11),
+    "11) 问题与 rubric 同粒度：只问一件事就只给一个评分点；socratic_step 返回 warnings 时必须先把 rubric 或问题改对，再继续问。单 token 题用 asked 的 expected（`A|B` 表示任一可接受）；answer 不接受临时改 rubric。");
+  assert.equal(rule(12),
+    "12) 教学工具返回 404 时（会话可能被续接/重启）：上下文里有旧的教学 session_id 就带上它重试 socratic_state/socratic_step；否则重建会话，并先回应学生最后一条（他若已作答，先回应对错），不要静默改问别的。");
+  assert.equal(rule(13),
+    "13) 迁移题（TRANSFER 阶段）也要先用 asked 记录问题与 rubric，再等回答。");
   const all = charterText();
-  for (const needle of ["L4", "kb_search", "answer_key", "locator", "socratic_init", "LEARN", "REVIEW"]) {
+  for (const needle of ["L4", "kb_search", "answer_key", "locator", "socratic_init", "LEARN",
+    "REVIEW", "warnings", "TRANSFER", "404"]) {
     assert.ok(all.includes(needle), "charter lost " + needle);
   }
 });
@@ -127,6 +156,38 @@ test("the stream handler passes through when rewriting is off", async () => {
   assert.equal(chunks[0].text, "无引用断言。");
 });
 
+test("a locator anywhere in the message leaves the whole explanation alone", async () => {
+  const text = "amō、amās、amat 的词尾分别是 -ō、-ās、-at，见 p.18。"
+    + "其中 -ō 称为第一人称单数词尾，-ās 称为第二人称单数词尾。";
+  const joined = await rewriteThroughStream(text);
+  assert.equal(joined, text);
+  assert.ok(joined.includes("称为"), "factual sentence was swallowed: " + joined);
+  assert.ok(!joined.includes("尚未核验"), joined);
+});
+
+test("consecutive uncited factual sentences collapse into one declaration", async () => {
+  const text = "牛顿第二定律表明力等于质量乘以加速度。动能定理表明功等于动能变化量。";
+  const joined = await rewriteThroughStream(text);
+  assert.equal(joined, "这一点我尚未核验，先不下结论。");
+  assert.equal(joined.split("尚未核验").length - 1, 1, "declaration repeated: " + joined);
+  assert.ok(!joined.includes("等于质量"), joined);
+  assert.ok(!joined.includes("动能变化量"), joined);
+});
+
+test("a question between factual sentences breaks the run", async () => {
+  const text = "牛顿第二定律表明力等于质量乘以加速度。这句话你同意吗？动能定理表明功等于动能变化量。";
+  const joined = await rewriteThroughStream(text);
+  assert.equal(joined.split("尚未核验").length - 1, 2, "run was not split: " + joined);
+  assert.ok(joined.includes("这句话你同意吗？"), joined);
+  assert.ok(!joined.includes("等于质量"), joined);
+  assert.ok(!joined.includes("动能变化量"), joined);
+});
+
+test("a neutral verb like 表示 alone no longer triggers softening", async () => {
+  const text = "amō 词尾的 -ō 表示第一人称单数。";
+  assert.equal(await rewriteThroughStream(text), text);
+});
+
 // ── pre-step summary ─────────────────────────────────────────────────────────
 
 test("the pre-step handler falls back to a local summary when the sidecar is down", async () => {
@@ -146,6 +207,23 @@ test("the pre-step handler uses the sidecar summary when it answers", async () =
   const res = await handler({ agent: { session: { id: "s-2" } } },
     async () => ({ kind: "enter", messages: [] }));
   assert.equal(res.messages[0].content[0].text, "【状态摘要】阶段=DIAGNOSE；");
+});
+
+test("the pre-step handler reports a missing teaching state on 404", async () => {
+  statusFetch(404);
+  const handler = makePreStepHandler({ baseUrl: "http://127.0.0.1:8765" });
+  const res = await handler({ agent: { session: { id: "s-404" } } },
+    async () => ({ kind: "enter", messages: [] }));
+  assert.equal(res.messages.length, 1);
+  assert.equal(res.messages[0].content[0].text, MISSING_SUMMARY);
+});
+
+test("the pre-step handler falls back to the default summary on other HTTP errors", async () => {
+  statusFetch(500);
+  const handler = makePreStepHandler({ baseUrl: "http://127.0.0.1:8765" });
+  const res = await handler({ agent: { session: { id: "s-500" } } },
+    async () => ({ kind: "enter", messages: [] }));
+  assert.equal(res.messages[0].content[0].text, DEFAULT_SUMMARY);
 });
 
 test("the pre-step handler ignores a call without a next function", async () => {

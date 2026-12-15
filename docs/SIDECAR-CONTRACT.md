@@ -267,6 +267,7 @@ POST /v1/state/{session_id}/replay
 ```
 
 `step` 返回 `{state, action: {kind, phase, hint, instruction}, summary, allowed_events}`；`summary` 会被插件注入到下一轮上下文。
+`action` / 顶层可能带 `warnings`（见下）。
 
 **判定的两条硬规则（v0.3.5 起）**：
 
@@ -275,9 +276,19 @@ POST /v1/state/{session_id}/replay
   标音文本（Steadman 全篇标长音）的学生答对也会被判 0 命中。
 - `rubric` 是**评分点**列表（用 `,，;；|` 分隔），规则判定要求命中 ≥80% 才算 correct。
   因此**问题问几件、rubric 给几个点**必须一致：`asked` 事件里若 rubric 的点数多于问题
-  的要求数（`？` 数 + 说明/指出/说出/… 等祈使词 + 分别/至少两…），响应会带
+  的要求数（`？` 数 + 说明/指出/说出/… 等祈使词 + 分别/至少两… + "、什么/哪/几…" 这类
+  并列疑问），响应会带
   `warnings: [...]`，`action.instruction` 里也会提示"收窄 rubric 或把问题改成多项"。
-  `expected` 是单 token 题的快捷通道（先于 rubric 做忽略变音符的精确匹配）。
+  警告同时写进 `state.scope_warning` 并出现在 `summary` 的 `注意=…` 里，下一次 `asked`
+  改对后清零——不依赖 tutor 记住上一步的警告（v0.3.6）。
+  `expected` 是单 token 题的快捷通道（先于 rubric 做忽略变音符的精确匹配）；可写
+  `A|B` 列出多个可接受答案（如 `词尾|-ō`），命中任一即 correct（v0.3.6）。
+- **评分键只在 `asked` 时设定**：`answer` 事件里带的 `rubric` / `expected` 会被忽略，
+  若与状态里的不同会在响应 `warnings` 里说明（tutor 不能在看到学生答案后放宽评分键）。
+  `asked` 在 `ASK` / `HINT` / `TRANSFER` 三个阶段都允许，迁移题也要先 `asked` 记录问题与
+  rubric 再等回答（v0.3.6）。
+- `result` 字段保留给人工测试/宿主直接推进；插件的 `socratic_step` 工具不暴露它（判定由
+  sidecar 做）。
 
 `/v1/state/init` 的三个可选字段（v0.3.0 起）：`learn: true` 在 DIAGNOSE 之后插入
 LEARN 阶段（讲解 + worked example + 回讲）；`review: true` 从 REVIEW 阶段开场

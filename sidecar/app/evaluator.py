@@ -76,14 +76,18 @@ def _rule(question, answer, rubric, expected):
         return _ok({"result": "wrong", "confidence": 0.95,
                     "misconceptions": ["空回答"], "reason": "answer is empty"})
     if expected:
-        e = _norm(expected)
-        if e and (a == e or e in a):
-            return _ok({"result": "correct", "confidence": 0.95,
-                        "misconceptions": [], "reason": "matches expected answer"})
-        en, an = _num(expected), _num(answer)
-        if en is not None and an is not None and abs(en - an) <= 1e-6 * max(1.0, abs(en)):
-            return _ok({"result": "correct", "confidence": 0.95,
-                        "misconceptions": [], "reason": "numeric match"})
+        # `expected` may list acceptable spellings with `|` ("词尾|-ō"): one
+        # correct answer can be a form OR the grammatical term for it, and the
+        # rubric-only path used to mark the form wrong (D8 P1-5).
+        for alt in _expected_alts(expected):
+            e = _norm(alt)
+            if e and (a == e or e in a):
+                return _ok({"result": "correct", "confidence": 0.95,
+                            "misconceptions": [], "reason": "matches expected answer"})
+            en, an = _num(alt), _num(answer)
+            if en is not None and an is not None and abs(en - an) <= 1e-6 * max(1.0, abs(en)):
+                return _ok({"result": "correct", "confidence": 0.95,
+                            "misconceptions": [], "reason": "numeric match"})
     items = _rubric_items(rubric)
     if items:
         hits = [x for x in items if _norm(x) and _norm(x) in a]
@@ -99,6 +103,15 @@ def _rule(question, answer, rubric, expected):
                     "misconceptions": ["未命中关键点"],
                     "reason": f"rubric hits {len(hits)}/{len(items)}"})
     return None
+
+
+def _expected_alts(expected):
+    """Acceptable answers: `expected` as a value, a list, or `A|B` in a string."""
+    if not expected:
+        return []
+    if isinstance(expected, (list, tuple)):
+        return [str(item).strip() for item in expected if str(item).strip()]
+    return [part.strip() for part in str(expected).split("|") if part.strip()]
 
 
 def _parse(text):

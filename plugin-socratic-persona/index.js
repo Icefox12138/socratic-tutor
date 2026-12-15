@@ -39,6 +39,9 @@ export const inject = ["systemPrompt"];
 export const DEFAULT_SUMMARY =
   "【状态摘要】阶段=ALIGN；概念=未设定；提示=L0；尝试=0；已揭示=否。";
 
+export const MISSING_SUMMARY =
+  "【状态摘要】未找到本会话的教学状态（会话可能刚被续接/重启）。若上下文里有旧的教学 session_id：带上它调用 socratic_step/socratic_state 继续；否则先 curriculum_start / socratic_init 重建，并先回应学生最后一条（他若已作答，先回应对错）。";
+
 function sessionId(obj) {
   const a = obj && obj.agent;
   return String(a?.session?.id || a?.id || obj?.turn?.sessionId || "default");
@@ -59,7 +62,11 @@ async function sidecarGet(config, path, signal) {
     headers: token ? { "X-Sidecar-Token": token } : {},
     signal,
   });
-  if (!res.ok) throw new Error("HTTP " + res.status);
+  if (!res.ok) {
+    const err = new Error("HTTP " + res.status);
+    err.status = res.status;
+    throw err;
+  }
   return res.json();
 }
 
@@ -67,18 +74,25 @@ async function fetchStateSummary(config, key) {
   try {
     const body = await sidecarGet(config, "/v1/state/" + encodeURIComponent(key));
     if (body && body.summary) return body;
-  } catch { /* sidecar down: the caller falls back to DEFAULT_SUMMARY */ }
+  } catch (e) {
+    // 404 = no teaching state for this session yet (fresh session, or a DSH
+    // session id that changed on resume). The caller then injects
+    // MISSING_SUMMARY. Any other failure (sidecar down, bad response) keeps
+    // the DEFAULT_SUMMARY fallback.
+    if (e && e.status === 404) return { missing: true };
+  }
   return null;
 }
 
 // ── rewrite engine ───────────────────────────────────────────────────────────
 
-const FACT = ["是指", "表示", "说明", "表明", "称为", "叫做", "等于", "满足",
+const FACT = ["是指", "表明", "称为", "叫做", "等于", "满足",
   "定义为", "根据定义", "定理", "公式", "原文", "数据", "根据研究", "根据定理", "根据原文",
-  "研究表明", "数据显示", "记载", "列出"];
+  "研究表明", "数据显示", "记载"];
 const META = ["回答", "问题", "提示", "复述", "猜", "学习", "机会", "规则"];
 const CITE = /p\.\s*\d+|第\s*\d+\s*页/;
 const LEAK = ["答案是", "所以答案", "最终答案", "正确选项是", "答案就是"];
+const UNCITED_NOTE = "这一点我尚未核验，先不下结论。";
 let activeHint = 0;
 
 function isClaim(p) {
@@ -93,15 +107,37 @@ function softenUncited(text, mode) {
   const m = mode || process.env.SOCRATIC_CITATION_MODE || "soften";
   if (m === "off") return { text: t, changed: false };
   const sentences = t.split(/(?<=[。！？!?；;\n])/).filter(Boolean);
-  const factual = sentences.filter((p) => isClaim(p) && !CITE.test(p));
-  log("citation_probe", { len: t.length, cite: CITE.test(t), sentences: sentences.length,
+  const uncited = (p) => isClaim(p) && !CITE.test(p);
+  const factual = sentences.filter(uncited);
+  const hasLocator = CITE.test(t);
+  log("citation_probe", { len: t.length, cite: hasLocator, sentences: sentences.length,
     factual: factual.length, sample: t.slice(0, 80) });
   if (!factual.length) return { text: t, changed: false };
   if (m === "mark") {
     return { text: t.replace(/\s+$/, "") + "\n\n〔未引用：以上事实断言缺少 locator，需核验〕", changed: true };
   }
-  const out = sentences.map((p) => (isClaim(p) && !CITE.test(p)
-    ? "这一点我尚未核验，先不下结论。" : p));
+  // A locator anywhere in the message covers the explanation as a whole (it is
+  // normally given once, at the start or the end), so never soften sentence by
+  // sentence in that case — doing so swallowed whole teaching passages.
+  if (hasLocator) return { text: t, changed: false };
+  // No locator at all: replace each run of consecutive uncited factual
+  // sentences with ONE declaration (never repeat it per sentence). Questions
+  // and non-factual sentences are kept verbatim and break the run; whitespace
+  // between lines does not break it, so a bulleted list of claims gets a
+  // single note rather than one per line.
+  const out = [];
+  let inRun = false;
+  for (const p of sentences) {
+    if (uncited(p)) {
+      if (!inRun) {
+        out.push(UNCITED_NOTE);
+        inRun = true;
+      }
+    } else {
+      out.push(p);
+      if (p.trim()) inRun = false;
+    }
+  }
   const next = out.join("").trim();
   return { text: next, changed: next !== t };
 }
@@ -213,7 +249,10 @@ export function charterText() {
     "7) 状态摘要由 sidecar 生成；不要用记忆覆盖它。",
     "8) 判定由 sidecar 做：answer 时把学生原话放 text，不要自己填 correct/partial/wrong。",
     "9) 输出前可用 socratic_critic 自检；如 flags 含 multi_question，必须用 rewrite.text（只保留第一个问题）替换最终回复。",
-    "10) 事实断言必须带 locator（p.12 / CTS URN / Wikisource rev）；无 locator 的硬拦截会把该事实句替换为“尚未核验”声明。",
+    "10) 事实断言必须带 locator（p.12 / CTS URN / Wikisource rev）；整条回复都没有 locator 时，硬拦截会把连续未引用的事实句合并替换为一条“尚未核验”声明（有一处 locator 即视为整条已引用）。",
+    "11) 问题与 rubric 同粒度：只问一件事就只给一个评分点；socratic_step 返回 warnings 时必须先把 rubric 或问题改对，再继续问。单 token 题用 asked 的 expected（`A|B` 表示任一可接受）；answer 不接受临时改 rubric。",
+    "12) 教学工具返回 404 时（会话可能被续接/重启）：上下文里有旧的教学 session_id 就带上它重试 socratic_state/socratic_step；否则重建会话，并先回应学生最后一条（他若已作答，先回应对错），不要静默改问别的。",
+    "13) 迁移题（TRANSFER 阶段）也要先用 asked 记录问题与 rubric，再等回答。",
     "阶段：LEARN 时先给一段简短讲解 + 一个 worked example（带书页引用），再请学习者用自己的话回讲；这一阶段不提问考核。",
     "阶段：REVIEW 时先投 2–3 张到期复习卡，答完再进入诊断；不要跳过。",
   ].join("\n");
@@ -251,7 +290,8 @@ export function makePreStepHandler(config) {
       const key = sessionId(args[0]);
       if (res && Array.isArray(res.messages)) {
         const st = await fetchStateSummary(config, key);
-        const summary = st && st.summary ? st.summary : DEFAULT_SUMMARY;
+        const summary = st && st.missing ? MISSING_SUMMARY
+          : (st && st.summary ? st.summary : DEFAULT_SUMMARY);
         activeHint = st && st.state && st.state.hint_level != null ? Number(st.state.hint_level) : 0;
         const injected = {
           // MessageBase.id is required by the runtime; a per-injection id keeps

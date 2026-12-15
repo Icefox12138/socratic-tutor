@@ -123,7 +123,7 @@ function Invoke-ProfileDump([string]$Name) {
 
 function Get-BundleSpecs {
   if ($Registry) {
-    return @('dsh-socratic@0.5.3', 'dsh-socratic-persona@0.1.2', 'dsh-socratic-curriculum@0.1.2')
+  return @('dsh-socratic@0.5.5', 'dsh-socratic-persona@0.1.2', 'dsh-socratic-curriculum@0.1.3')
   }
   $root = $Repo.Replace('\', '/')
   return @(

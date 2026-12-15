@@ -44,6 +44,10 @@ class State:
     #: opt-in preview phase: after DIAGNOSE, do a short LEARN pass before PLAN
     learn: bool = False
     learned: bool = False
+    #: last `asked` carried a question/rubric scope mismatch ("" = none). Kept in
+    #: the state (and therefore in the injected summary) so the next step still
+    #: sees the warning instead of relying on the tutor remembering it.
+    scope_warning: str = ""
 
     def to_dict(self):
         return asdict(self)
@@ -68,7 +72,8 @@ def _advance_or_ask(s: State):
     if s.correct_streak >= 2 and not s.transfer_done:
         s.phase = "TRANSFER"
         s.transfer_done = True
-        return _action(s, "transfer", "连续两次通过：出迁移题（换情境），只问一个问题。")
+        return _action(s, "transfer", "连续两次通过：出迁移题（换情境），只问一个问题；"
+                        "先用 asked 记录迁移题与 rubric 再等回答。")
     s.phase = "ASK"
     return _action(s, "ask", "换概念/加难度，只问一个问题。")
 
@@ -113,7 +118,7 @@ def step(s: State, event: str, result: str | None = None,
         s.phase = "ASK"
         return _emit(s, "ask", "只问一个问题，等待回答。")
 
-    if event == "asked" and s.phase in ("ASK", "HINT"):
+    if event == "asked" and s.phase in ("ASK", "HINT", "TRANSFER"):
         if text:
             s.question = text
         if rubric:
@@ -121,11 +126,12 @@ def step(s: State, event: str, result: str | None = None,
         if expected:
             s.expected = expected
         s.phase = "WAIT"
-        out = _emit(s, "wait", "等待学生回答；不要自问自答。")
         # A rubric that grades more than the question asks guarantees a false
         # negative (the evaluator needs 80% of the points). Say so here instead
         # of letting the learner be marked wrong for a correct answer.
         scope = rubric_warnings(s.question, s.rubric)
+        s.scope_warning = "；".join(scope) if scope else ""
+        out = _emit(s, "wait", "等待学生回答；不要自问自答。")
         if scope:
             out["warnings"] = scope
             out["action"]["instruction"] += "（" + "。".join(scope) + "）"
@@ -203,7 +209,7 @@ def allowed(s: State):
         "WAIT": ["answer", "hint_request", "stop"],
         "HINT": ["answer", "asked", "hint_request", "stop"],
         "ADVANCE": ["next", "stop"],
-        "TRANSFER": ["answer", "transfer_done", "stop"],
+        "TRANSFER": ["answer", "asked", "transfer_done", "stop"],
         "SUMMARY": [],
     }
     return table.get(s.phase, [])
@@ -211,11 +217,14 @@ def allowed(s: State):
 
 def summary(s: State) -> str:
     lesson = ("课=%s；" % s.lesson) if s.lesson else ""
-    return (f"【状态摘要】阶段={s.phase}；{lesson}"
+    text = (f"【状态摘要】阶段={s.phase}；{lesson}"
             f"概念={s.concept or '未设定'}；"
             f"掌握={mastery_label(s.mastery)}；提示={HINTS.get(s.hint_level, '')}；"
             f"尝试={s.attempts}；连对={s.correct_streak}；"
             f"已揭示={'是' if s.revealed else '否'}。")
+    if s.scope_warning:
+        text += f"注意={s.scope_warning}；"
+    return text
 
 
 def mastery_label(p: float) -> str:

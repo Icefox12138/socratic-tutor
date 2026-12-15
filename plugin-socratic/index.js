@@ -25,6 +25,14 @@ function sessionId(obj) {
   return String(a?.session?.id || a?.id || obj?.turn?.sessionId || "default");
 }
 
+// A DSH session that was continued/seeded gets a new id while the teaching
+// state still lives under the old one; the state tools accept an explicit
+// session_id so the tutor can resume it (D8 P0-4).
+function sessionKey(args, exec) {
+  const chosen = args && args.session_id != null && String(args.session_id).trim();
+  return chosen ? String(args.session_id) : sessionId(exec);
+}
+
 function text(value) {
   return [{ type: "text", text: typeof value === "string" ? value : JSON.stringify(value) }];
 }
@@ -350,17 +358,18 @@ export function apply(ctx, config) {
 
   ctx.tools.register(tool(
     "socratic_init",
-    "初始化本会话教学状态机（ALIGN）。概念/目标确定后调用。",
+    "初始化本会话教学状态机（ALIGN）。概念/目标确定后调用；会重置该会话的状态。",
     {
       type: "object",
       properties: {
         goal: { type: "string" },
         concept: { type: "string" },
         lang: { type: "string" },
+        session_id: { type: "string", description: "覆盖教学会话 id（会话续接/分叉后用旧 id 继续；默认取当前 DSH 会话）" },
       },
     },
     async (args, exec) => {
-      const key = sessionId(exec);
+      const key = sessionKey(args, exec);
       const r = await call(config, "/v1/state/init", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -374,33 +383,35 @@ export function apply(ctx, config) {
 
   ctx.tools.register(tool(
     "socratic_step",
-    "推进教学状态机。event 必须是 allowed_events 之一；answer 时把学生原话放 text，由 sidecar 判定；不要自己填 result（除非人工测试）。",
+    "推进教学状态机。event 必须是 allowed_events 之一；answer 时把学生原话放 text，由 sidecar 判定；不要自己填 result。"
+      + "返回的 warnings 必须处理（如 rubric 与问题粒度不符，先收窄 rubric 或把问题改成多项）。",
     {
       type: "object",
       properties: {
         event: { type: "string", enum: ["confirm_goal", "diagnosed", "plan_ready", "asked",
           "answer", "hint_request", "next", "transfer_done", "stop"] },
-        result: { type: "string", enum: ["correct", "partial", "wrong"] },
         text: { type: "string", description: "学生原话；event=asked 时是问题，event=answer 时是回答" },
-        rubric: { type: "string", description: "期望命中的关键点，用 ； 分点（问题只问一件就只给一个点）" },
-        expected: { type: "string", description: "单 token 答案的期望值（可选；判定器先做忽略变音符的精确匹配）" },
+        rubric: { type: "string", description: "期望命中的关键点，用 ； 分点（问题只问一件就只给一个点）；只在 asked 时设置，answer 时会被忽略" },
+        expected: { type: "string", description: "单 token 题的可接受答案，`A|B` 表示任一可接受（可选；判定器先做忽略变音符的精确匹配，再回落到 rubric）；只在 asked 时设置" },
+        session_id: { type: "string", description: "覆盖教学会话 id（会话续接/分叉后用旧 id 继续）" },
       },
       required: ["event"],
     },
     async (args, exec) => {
-      const key = sessionId(exec);
+      const key = sessionKey(args, exec);
       const r = await call(config, "/v1/state/step", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ session_id: key, event: String(args.event),
-          result: args.result ? String(args.result) : null,
           text: args.text ? String(args.text) : null,
           rubric: args.rubric ? String(args.rubric) : null,
           expected: args.expected ? String(args.expected) : null }),
         signal: exec?.signal,
       });
       if (!r.ok) return JSON.stringify({ ok: false, status: r.status, body: r.body,
-        hint: "404 时先调用 socratic_init" });
+        hint: "404（session not initialized）：会话可能被续接/重启。先看上下文里有没有旧的教学 session_id，"
+          + "有就带 session_id 重试 socratic_state/socratic_step 继续；没有就 socratic_init/curriculum_start 重建，"
+          + "并先回应学生最后一条（他若已作答，先回应对错），不要静默改问别的。" });
       return JSON.stringify(r.body);
     },
   ));
@@ -408,9 +419,14 @@ export function apply(ctx, config) {
   ctx.tools.register(tool(
     "socratic_state",
     "读取本会话教学状态机状态与摘要。",
-    { type: "object", properties: {}, additionalProperties: false },
-    async (_args, exec) => {
-      const key = sessionId(exec);
+    {
+      type: "object",
+      properties: {
+        session_id: { type: "string", description: "覆盖教学会话 id（会话续接/分叉后用旧 id 读取）" },
+      },
+    },
+    async (args, exec) => {
+      const key = sessionKey(args, exec);
       const r = await call(config, `/v1/state/${encodeURIComponent(key)}`, { signal: exec?.signal });
       return JSON.stringify(r.body);
     },

@@ -84,6 +84,31 @@ class TestEvaluatorFolding(unittest.TestCase):
         self.assertEqual(ev["result"], "wrong")
 
 
+class TestEvaluatorAlternatives(unittest.TestCase):
+    """`expected` may list acceptable answers with `|` (D8 P1-5)."""
+
+    def test_any_alternative_is_accepted(self):
+        q = "这一句的主语是由词的哪一部分表达出来的？"
+        for answer in ("-ō，canō精确含义为“我唱”", "词尾", "由词尾 -ō 表达"):
+            ev = evaluator.evaluate(q, answer, expected="词尾|-ō", rubric="词尾",
+                                    use_llm=False)
+            self.assertEqual(ev["result"], "correct", answer)
+
+    def test_no_alternative_means_wrong(self):
+        ev = evaluator.evaluate("主语由哪一部分表达？", "性数格",
+                                expected="词尾|-ō", rubric="词尾", use_llm=False)
+        self.assertEqual(ev["result"], "wrong")
+
+    def test_alternatives_fold_diacritics(self):
+        ev = evaluator.evaluate("哪个词？", "canō", expected="cano|kano", use_llm=False)
+        self.assertEqual(ev["result"], "correct")
+
+    def test_expected_list_is_accepted_too(self):
+        ev = evaluator.evaluate("主语由哪一部分表达？", "词尾",
+                                expected=["词尾", "-ō"], rubric="词尾", use_llm=False)
+        self.assertEqual(ev["result"], "correct")
+
+
 class TestCritic(unittest.TestCase):
     def test_leak(self):
         r = critic.check("答案是 2", hint_level=2)
