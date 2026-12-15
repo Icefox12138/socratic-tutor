@@ -1,6 +1,6 @@
 # 项目当前状态（canonical）
 
-> 快照日期 **2026-12-15**（PyPI 发布已自动化：`publish-pypi.yml`；`classics-index` 0.1.4 / `socratic-mcp` 0.2.1 已发布）。**最后核对：2026-12-15，`ci` 绿；sidecar 0.3.6 / `dsh-socratic` 0.5.6 / `dsh-socratic-persona` 0.1.3 / `dsh-socratic-curriculum` 0.1.4 / `dsh-socratic-preset` 0.1.0 为未发布档（D8 + D9 修复）。** 历史报告保留原始结论；与旧文档冲突时，以本文件 + [USER-GUIDE.md](USER-GUIDE.md) 为准。
+> 快照日期 **2026-12-15**（PyPI 发布已自动化：`publish-pypi.yml`；`classics-index` 0.1.4 / `socratic-mcp` 0.2.1 已发布）。**最后核对：2026-12-15，`ci` 绿；sidecar 0.3.6 / `dsh-socratic` 0.5.6 / `dsh-socratic-persona` 0.1.3 / `dsh-socratic-curriculum` 0.1.4 已发布（D9 修复）；`dsh-socratic-preset` 0.1.0 为未发布档（待 npm 首次发布引导）。** 历史报告保留原始结论；与旧文档冲突时，以本文件 + [USER-GUIDE.md](USER-GUIDE.md) 为准。
 
 | 项 | 值 |
 |---|---|
@@ -8,7 +8,7 @@
 | 范围 | **教学运行时**：sidecar + 四个 DSH 插件（工具 / 人格 / 课程 / 教学 preset）+ MCP + 章回索引器 + 发布工作流 |
 | 不含 | OCR / 解析 / 切块 / 向量化 / RAG 库构建 → 私有工程 `rag-build`（见 [SPLIT-PLAN.md](SPLIT-PLAN.md)） |
 | 数据 | 外部：符合 [RAG-DB-SCHEMA.md](RAG-DB-SCHEMA.md)（私有 PDF）或 [RAG-DB-SCHEMA-V2.md](RAG-DB-SCHEMA-V2.md)（公开语料，**v2.1**：`documents.kind` / 扩 stream / `lexicon_headwords`；**v2.2** 增量：可选 `sense_meta` 义项层）的库；`book_meta.json` 可选 |
-| 发布 | npm **`dsh-socratic` 0.5.5**、**`dsh-socratic-persona` 0.1.2**、**`dsh-socratic-curriculum` 0.1.3**（OIDC trusted publishing，带 SLSA provenance；2026-12-14 发布，`engines.dsh` 起支持 0.3.0-rc.1）；PyPI **`classics-index` 0.1.4**、**`socratic-mcp` 0.2.1**、**`socratic-sidecar` 0.3.5**（tag 驱动 `publish-pypi.yml`，OIDC trusted publishing，带 attestations；2026-12-14 发布）；`calcbox` 0.4.0（独立仓库，2026-11-23 发布，mcp extra 收紧到 `mcp>=2`；sidecar 依赖 `calcbox>=0.3,<0.5`） |
+| 发布 | npm **`dsh-socratic` 0.5.6**、**`dsh-socratic-persona` 0.1.3**、**`dsh-socratic-curriculum` 0.1.4**（OIDC trusted publishing，带 SLSA provenance；2026-12-15 发布，`engines.dsh` 起支持 0.3.0-rc.1）；PyPI **`classics-index` 0.1.4**、**`socratic-mcp` 0.2.1**、**`socratic-sidecar` 0.3.6**（tag 驱动 `publish-pypi.yml`，OIDC trusted publishing，带 attestations；2026-12-15 发布）；`dsh-socratic-preset` 0.1.0 待 npm 首次发布引导（新包不能 OIDC 首发布）；`calcbox` 0.4.0（独立仓库，2026-11-23 发布，mcp extra 收紧到 `mcp>=2`；sidecar 依赖 `calcbox>=0.3,<0.5`） |
 | 插件形态 | **四个 bundle**：工具包（16 工具 + 卡片）、人脑包（章程 / 每步摘要 / 流改写）、课程层（`glosses` 词义表注入）、教学 preset（默认 `socratic`，无 `read/grep/pwsh` 等编码工具；只装专用教学 profile）。desktop 只装工具，`tutor` / `web` 两个都装 |
 | DSH 兼容 | 运行时实测 **0.2.2-rc.2 / rc.5**；**0.3.0-rc.1** 已完成源码级审计（接口逐条比对，见 `review/D3-DSH-0.3-COMPAT.md`），运行时冒烟待插件装上后做；`engines.dsh` = `>=0.2.1-rc.2 <0.3.0-0 \|\| >=0.2.2-rc.2 <0.3.0-0 \|\| >=0.3.0-rc.1 <0.4.0-0`（2026-12-14 起放行 0.3 线） |
 | 引用策略 | **M0–M5 消费端全部落地** + **词典/语法规则**：`/v1/policy`、`/v1/channels`、`/v1/policy/reload`；页图根由通道表派生；`tier`/`tier_estimated` 查表；`scope=all` 支持 `rrf`/`weighted`/`tiered`；`book_meta` → `doc_kind`/`subject`；`doc_kind=dictionary|grammar` 选 `dict-lsj` / `grammar-*`（tier A，`catalogue: lexicon`）。**默认路径与改前逐位相同** |

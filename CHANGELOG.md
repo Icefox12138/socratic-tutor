@@ -35,7 +35,7 @@ dates, not commit dates.
 
 ## sidecar
 
-### 0.3.6 — unreleased
+### 0.3.6 — 2026-12-15
 - **`/v1/verify` works on a v1 (scanned-PDF) index when addressed by
   `document_id`.** The v2 document path queried `locator_json`, which a v1
   `chunks` table does not have, so `cite_verify` answered 503
@@ -323,7 +323,7 @@ dates, not commit dates.
 
 ## dsh-socratic
 
-### 0.5.6 — unreleased
+### 0.5.6 — 2026-12-15
 - **`cards_due` / `card_review` tools (D9 follow-up).** Round 3 had no DSH tool for
   the FSRS review queue, so the tutor read `main.py` and called `/v1/cards/*` with
   `pwsh`. `cards_due(limit)` now lists due cards (`ok:true`, `count`, `cards`; an
@@ -484,7 +484,7 @@ dates, not commit dates.
 
 ## dsh-socratic-persona
 
-### 0.1.3 — unreleased
+### 0.1.3 — 2026-12-15
 - **Word meanings before morphology (D9).** Rule 14: in a new text, give each
   new content word's meaning (word form → lemma + Chinese gloss) before
   case/agreement/syntax; use lesson vocab/glosses first, then `lexicon_lookup`

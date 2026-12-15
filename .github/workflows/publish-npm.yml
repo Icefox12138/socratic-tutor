@@ -27,6 +27,7 @@ on:
       - "dsh-socratic-v*"
       - "dsh-socratic-persona-v*"
       - "dsh-socratic-curriculum-v*"
+      - "dsh-socratic-preset-v*"
   workflow_dispatch:
     inputs:
       package:
@@ -37,6 +38,7 @@ on:
           - plugin-socratic
           - plugin-socratic-persona
           - plugin-socratic-curriculum
+          - plugin-socratic-preset
 
 permissions:
   contents: read
@@ -95,4 +97,26 @@ jobs:
         env:
           DIR: plugin-socratic-curriculum
           TAG_PREFIX: dsh-socratic-curriculum-v
+        run: bash .github/scripts/publish-one.sh
+
+  # New package: npm refuses a package's first version through trusted
+  # publishing (npm/cli#8544). Bootstrap it once with a token (placeholder
+  # 0.0.1), attach the trusted publisher, then this job publishes 0.1.0+ by tag
+  # like the other bundles.
+  preset:
+    name: dsh-socratic-preset
+    if: >-
+      github.event_name == 'push' && startsWith(github.ref_name, 'dsh-socratic-preset-v') ||
+      github.event_name == 'workflow_dispatch' && inputs.package == 'plugin-socratic-preset'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          registry-url: "https://registry.npmjs.org"
+      - name: Publish dsh-socratic-preset
+        env:
+          DIR: plugin-socratic-preset
+          TAG_PREFIX: dsh-socratic-preset-v
         run: bash .github/scripts/publish-one.sh

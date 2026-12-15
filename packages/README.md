@@ -6,10 +6,11 @@
 |---|---|---|---|---|
 | [classics-index](classics-index/) | 本目录 | [PyPI `classics-index@0.1.4`](https://pypi.org/project/classics-index/) | Python CLI / 库 | 纯标准库；OCR 可选 |
 | [socratic-mcp](socratic-mcp/) | 本目录 | [PyPI `socratic-mcp@0.2.1`](https://pypi.org/project/socratic-mcp/) | MCP server | 纯标准库；需一个 sidecar |
-| `socratic-sidecar` | [../sidecar/](../sidecar/) | [PyPI `socratic-sidecar@0.3.1`](https://pypi.org/project/socratic-sidecar/) | FastAPI 服务 + CLI | 见 `sidecar/pyproject.toml`；`cards`/`compute`/`lemma` 为可选 extra |
-| `dsh-socratic` | [../plugin-socratic/](../plugin-socratic/) | [npm `dsh-socratic@0.5.5`](https://www.npmjs.com/package/dsh-socratic) | DSH 插件 bundle（13 工具 + 教学台） | 需 sidecar；教学行为另装 persona |
-| `dsh-socratic-persona` | [../plugin-socratic-persona/](../plugin-socratic-persona/) | [npm `dsh-socratic-persona@0.1.2`](https://www.npmjs.com/package/dsh-socratic-persona) | DSH 插件 bundle（教学层） | 需 sidecar |
-| `dsh-socratic-curriculum` | [../plugin-socratic-curriculum/](../plugin-socratic-curriculum/) | [npm `dsh-socratic-curriculum@0.1.3`](https://www.npmjs.com/package/dsh-socratic-curriculum) | DSH 插件 bundle（课程层） | 需 sidecar + 课程包 |
+| `socratic-sidecar` | [../sidecar/](../sidecar/) | [PyPI `socratic-sidecar@0.3.6`](https://pypi.org/project/socratic-sidecar/) | FastAPI 服务 + CLI | 见 `sidecar/pyproject.toml`；`simplemma` 核心依赖；`cards`/`compute` 为可选 extra |
+| `dsh-socratic` | [../plugin-socratic/](../plugin-socratic/) | [npm `dsh-socratic@0.5.6`](https://www.npmjs.com/package/dsh-socratic) | DSH 插件 bundle（16 工具 + 教学台） | 需 sidecar；教学行为另装 persona |
+| `dsh-socratic-persona` | [../plugin-socratic-persona/](../plugin-socratic-persona/) | [npm `dsh-socratic-persona@0.1.3`](https://www.npmjs.com/package/dsh-socratic-persona) | DSH 插件 bundle（教学层） | 需 sidecar |
+| `dsh-socratic-curriculum` | [../plugin-socratic-curriculum/](../plugin-socratic-curriculum/) | [npm `dsh-socratic-curriculum@0.1.4`](https://www.npmjs.com/package/dsh-socratic-curriculum) | DSH 插件 bundle（课程层） | 需 sidecar + 课程包 |
+| `dsh-socratic-preset` | [../plugin-socratic-preset/](../plugin-socratic-preset/) | npm `dsh-socratic-preset@0.1.0`（未发布，待首次发布引导） | DSH 插件 bundle（教学 preset 工具范围） | 只装专用教学 profile；需 DSH 0.3.x agent preset |
 | `calcbox` / `ragpages` | 独立仓库 | PyPI `calcbox@0.4.0` / `ragpages@0.1.0` | 计算后端 / PDF→RAG 库 | 见各自仓库 |
 
 ## classics-index——卷/篇/回逻辑的共享库
