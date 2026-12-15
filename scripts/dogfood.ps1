@@ -144,7 +144,7 @@ function Get-BundleSpecs {
   # The tutor-only preset bundle is not published yet; -Registry keeps the
   # three published bundles and no tool scope (add dsh-socratic-preset
   # manually once it is published).
-  return @('dsh-socratic@0.5.5', 'dsh-socratic-persona@0.1.2', 'dsh-socratic-curriculum@0.1.3')
+  return @('dsh-socratic@0.5.6', 'dsh-socratic-persona@0.1.3', 'dsh-socratic-curriculum@0.1.4')
   }
   $root = $Repo.Replace('\', '/')
   return @(
