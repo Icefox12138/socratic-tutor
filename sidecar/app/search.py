@@ -86,27 +86,30 @@ _NORM = None
 
 
 def _norm(text):
-    """Strip everything that OCR or a human might render differently."""
+    """Strip everything that OCR or a human might render differently.
+
+    Diacritics fold too: a macronised edition (Steadman) stores `canō` while the
+    natural quotation is `cano`; without folding, every unmacronised quote
+    verified as "not found".
+    """
     global _NORM
     if _NORM is None:
         import re as _re
         _NORM = _re.compile(r"[^\w\u4e00-\u9fff]+", _re.UNICODE)
-    return _NORM.sub("", (text or "").lower())
+    return _NORM.sub("", textutil.fold_diacritics(text or "").casefold())
 
 
-def verify(book=None, page=None, quote="", source=None, document_id=None,
-           section=None, revision=None):
-    """Does `quote` appear in the stored text of that citation target?
+def _v1_split_document(document_id, source=None):
+    """v1 search results label a document ``source:book``; undo that."""
+    raw = str(document_id or "")
+    head, sep, rest = raw.partition(":")
+    if sep and rest:
+        return rest, source or head
+    return raw, source
 
-    v1 targets a page (``book`` + ``page``); v2 targets a document, optionally
-    narrowed to a section and pinned to a revision. A revision mismatch is a
-    hard failure: the quotation was checked against a different text than the
-    one the caller cites.
-    """
-    if document_id:
-        return _verify_v2(document_id, quote, section=section, revision=revision)
-    if page is None:
-        raise ValueError("book+page or document_id is required")
+
+def _verify_v1_page(book, page, quote="", source=None):
+    """Does `quote` appear on `page` of `book` in a v1 (scanned-PDF) index?"""
     sql = ("SELECT text FROM chunks WHERE book = ? AND page = ? "
            "AND visibility = 'tutor'")
     params = [book, page]
@@ -127,6 +130,60 @@ def verify(book=None, page=None, quote="", source=None, document_id=None,
     return {"verified": ok, "method": "text", "page": page,
             "chunks": len(rows),
             "reason": "" if ok else "quote not found on that page"}
+
+
+def _verify_v1_document(document_id, quote="", page=None, source=None):
+    """`document_id` on a v1 index: it is just ``source:book``.
+
+    A v1 database has no ``locator_json`` and no document table, so the v2
+    document path used to raise "no such column: locator_json" and surface as a
+    503. With a page, check that page; without one, check the whole book.
+    """
+    book, src = _v1_split_document(document_id, source)
+    if page is not None:
+        out = _verify_v1_page(book, page, quote=quote, source=src)
+    else:
+        sql = "SELECT text FROM chunks WHERE book = ? AND visibility = 'tutor'"
+        params = [book]
+        if src:
+            sql += " AND source = ?"
+            params.append(src)
+        con = _connect()
+        try:
+            rows = con.execute(sql, params).fetchall()
+        finally:
+            con.close()
+        stored = _norm("".join(r["text"] for r in rows))
+        needle = _norm(quote)
+        ok = bool(needle) and needle in stored
+        out = {"verified": ok, "method": "text", "page": None,
+               "chunks": len(rows),
+               "reason": ("" if ok else
+                          ("no text indexed for that book" if not rows
+                           else "quote not found in that text"))}
+    out.update({"document_id": document_id, "book": book, "source": src})
+    return out
+
+
+def verify(book=None, page=None, quote="", source=None, document_id=None,
+           section=None, revision=None):
+    """Does `quote` appear in the stored text of that citation target?
+
+    v1 targets a page (``book`` + ``page``); v2 targets a document, optionally
+    narrowed to a section and pinned to a revision. A revision mismatch is a
+    hard failure: the quotation was checked against a different text than the
+    one the caller cites.
+    """
+    if document_id and config.schema_version() == "v2":
+        return _verify_v2(document_id, quote, section=section, revision=revision)
+    if document_id:
+        # A v1 index has no locator_json: treat the id as its source:book pair
+        # instead of raising a 503 from the v2 query.
+        return _verify_v1_document(document_id, quote=quote, page=page,
+                                   source=source)
+    if page is None:
+        raise ValueError("book+page or document_id is required")
+    return _verify_v1_page(book, page, quote=quote, source=source)
 
 
 def _verify_v2(document_id, quote, section=None, revision=None):

@@ -118,6 +118,9 @@ GET /v1/verify?document_id=&quote=&section=&revision=
 
 `document_id` 里可以含 `/`（如 `wikisource:zh:史記/卷001`），路径按 `:path` 转发。
 给定 `revision` 时，索引里的 revision 不一致会直接 `verified=false`（reason 写明 mismatch）。
+校对忽略变音符与全半角（`Arma virumque cano` 能核对到 `canō`，`θεὰ`=`θεά`）；**v1 库**没有
+`locator_json`，`document_id` 按 `source:book` 解释：给了 `page` 就核对该页，否则核对整本书
+（以前这里会 503 `no such column: locator_json`）。v1 的 `book`+`page` 写法不变。
 
 ## 4c. 词法通道（grep / lemma）
 
@@ -126,7 +129,10 @@ GET /v1/grep?q=&view=&limit=&source=&lang=&book=&document_id=&section=
 GET /v1/lemma?q=&view=&limit=&source=&lang=&book=&document_id=&section=
 ```
 
-- `grep`：精确子串（Unicode casefold），v1/v2 都可用；用于引文、人名、公式、标识符。
+- `grep`：精确子串（Unicode casefold + 变音符折叠），v1/v2 都可用；用于引文、人名、公式、标识符。
+  原始 SQL 预筛是逐字符比较：查询没标长音（`cano`）而库里是 `canō` 时，若原始匹配为空
+  会退回一次折叠扫描（按过滤后的行）；`match.start/end` 仍指向原文（含组合符）。
+  已知局限：若原始匹配已有结果，不会再扫折叠变体（混合标音库里的同形词可能漏掉另一写法）。
 - `lemma`：词形归并，**只支持 v2 干净文本**；v1 返回 400。
 - 响应：
 

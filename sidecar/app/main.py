@@ -181,10 +181,13 @@ def v1_verify(
 ):
     """Check a quotation against the stored text of one citation target.
 
-    v1: ``book`` + ``page``. v2: ``document_id`` (optionally ``section`` and a
-    pinned ``revision``). Works without PDFs or PDFium: it answers "does this
-    string appear in the indexed text", which catches fabricated citations even
-    when page images are unavailable.
+    v1: ``book`` + ``page`` (or ``document_id`` = ``source:book``, with an
+    optional page; the whole book when omitted). v2: ``document_id`` (optionally
+    ``section`` and a pinned ``revision``). Comparison folds diacritics and
+    full-width forms, so an unmacronised quote matches a macronised edition.
+    Works without PDFs or PDFium: it answers "does this string appear in the
+    indexed text", which catches fabricated citations even when page images are
+    unavailable.
     """
     if not document_id and (not book or page is None):
         raise HTTPException(status_code=400,

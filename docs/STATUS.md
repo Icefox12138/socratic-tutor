@@ -1,6 +1,6 @@
 # 项目当前状态（canonical）
 
-> 快照日期 **2026-12-14**（PyPI 发布已自动化：`publish-pypi.yml`；`classics-index` 0.1.4 / `socratic-mcp` 0.2.1 已发布）。**最后核对：2026-12-14，`ci` 绿。** 历史报告保留原始结论；与旧文档冲突时，以本文件 + [USER-GUIDE.md](USER-GUIDE.md) 为准。
+> 快照日期 **2026-12-15**（PyPI 发布已自动化：`publish-pypi.yml`；`classics-index` 0.1.4 / `socratic-mcp` 0.2.1 已发布）。**最后核对：2026-12-15，`ci` 绿；sidecar 0.3.6 为未发布档（核对 v1 库 + 变音符折叠）。** 历史报告保留原始结论；与旧文档冲突时，以本文件 + [USER-GUIDE.md](USER-GUIDE.md) 为准。
 
 | 项 | 值 |
 |---|---|
@@ -14,7 +14,7 @@
 | 引用策略 | **M0–M5 消费端全部落地** + **词典/语法规则**：`/v1/policy`、`/v1/channels`、`/v1/policy/reload`；页图根由通道表派生；`tier`/`tier_estimated` 查表；`scope=all` 支持 `rrf`/`weighted`/`tiered`；`book_meta` → `doc_kind`/`subject`；`doc_kind=dictionary|grammar` 选 `dict-lsj` / `grammar-*`（tier A，`catalogue: lexicon`）。**默认路径与改前逐位相同** |
 | 词目查表 | **数据已建（M1，2026-11-23；v2.2 重建 2026-12-14）**：`lexicon.db` **168,159 条目 / 283,115 义项**（LSJ 1940 版 + L&S；释义已 beta→Unicode）；`/v1/lexicon` 按 `chunks.entry_id` 读回整条词目，**v2.2 起返回 `senses[]`（一个 TEI sense 一条，带 `level` 与 `gloss`）与一行 `gloss`**，按 `sense_offset`/`sense_limit`/`sense_chars` 分页；旧字段 `definition` + 字符窗口保留兼容（λόγος 24 KB）。v2.2 同时修正 `sense_text()` 丢 `tail` 的断句 bug（词条正文与 FTS 都缺词），并**按词条键 + 内容去重**（Perseus 拉丁 TEI 把 L&S/1879 收了两份：跳过 51,579 条重复词条；sidecar 对存量库再按"同 source + 正文完全相同"折叠，响应带 `duplicates_hidden`）；**语法两套已入库（M3，2026-11-24）**：A&G 640/642 节（§1–§640；§641–§642 为附录表）+ **Smyth §1–§3048 全量**（3048 节）；两书共用 § 编号，裸 `§N` 返回两者（A&G 在前的入库顺序），`ag=N` / `smyth=N` / `smythp=N` 前缀指定一本；缺库显式降级 `no_lexicon` |
 | 课程契约 | **框架化（schema v1，2026-11-23）**：`/v1/curriculum` 与 `/v1/curriculum/{lesson_id}` 消费 `SOCRATIC_CURRICULUM` 目录里的课程包；`LEARN`/`REVIEW` 阶段按需开启（`/v1/state/init` 的 `learn`/`review`）；**绑定课即导入 `review_cards`（0.3.2：去重、响应带 `cards:{added,skipped}`）**；引擎不发布课程，内容由第三方按契约提供（见 [CURRICULUM-SCHEMA.md](CURRICULUM-SCHEMA.md)） |
-| 测试 | sidecar **426**、plugin 工具 7 + 客户端 8 + 人格 13、classics-index **20**、socratic-mcp **6** |
+| 测试 | sidecar **440**、plugin 工具 7 + 客户端 8 + 人格 13、classics-index **20**、socratic-mcp **6** |
 | CI | 全绿：`ci.yml` 四组 job + `publish-npm.yml`（tag 触发，OIDC）+ `publish-pypi.yml`（tag 触发，OIDC） |
 | 人工评分 | **延后**（用户决定）；仍不能声称人类验证 |
 
@@ -26,7 +26,7 @@
 |---|---|---|
 | 检索 | 完成 | FTS5（中文二元组）+ BGE-M3 + reranker；v1 0.80–0.82、v2 R@5 0.977；`scope=all` 联邦 |
 | 页图 | 完成（可选） | pypdfium2 按需渲染（加锁串行，防 PDFium 线程崩溃）；`SOCRATIC_RENDER=off` 为纯文本模式 |
-| 引用核验 | 完成 | 页图（`/v1/pages`）或页内文本比对（`/v1/verify`） |
+| 引用核验 | 完成 | 页图（`/v1/pages`）或页内文本比对（`/v1/verify`）；v1 库可用 `document_id`（`source:book`）核对，比对折叠变音符与全半角（`cano`=`canō`） |
 | 章回 | 完成 | `classics-index` 产出的 卷/篇/回；`toc` 可存 `state.db` 或 RAG 库 |
 | 状态机 | 完成 | 初始化 / 推进 / 判定 / critic；判定忽略变音符与全半角（`canō`=`cano`），`rubric` 与问题同粒度校验（见 `review/D7-ANSWER-JUDGE.md`） |
 | 学习者模型 | 完成 | BKT + FSRS（`fsrs` 缺省时跳过） |

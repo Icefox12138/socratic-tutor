@@ -122,20 +122,49 @@ def _v1_result(row, score):
     return search._row_result(row, score)
 
 
+def _fold_with_offsets(text):
+    """Casefolded, diacritic-folded copy plus a map back to original indices.
+
+    `canō` and `cano` are the same word for search but not the same string; the
+    map lets `match.start`/`match.end` keep pointing at the original text (and
+    include its combining marks) while the comparison runs on the folded copy.
+    When folding keeps the length (plain case changes) the map is the identity
+    and `None` is returned; only a length change needs the per-character walk,
+    which keeps the hot path cheap.
+    """
+    text = text or ""
+    folded = textutil.fold_diacritics(text).casefold()
+    if len(folded) == len(text):
+        return folded, None
+    positions = []
+    for index, ch in enumerate(text):
+        for _part in textutil.fold_diacritics(ch).casefold():
+            positions.append(index)
+    return folded, positions
+
+
 def _with_match(result, text, query, score):
-    low = (text or "").casefold()
-    needle = (query or "").casefold()
-    idx = low.find(needle)
+    text = text or ""
+    folded, positions = _fold_with_offsets(text)
+    needle = _fold_with_offsets(query)[0]
+    idx = folded.find(needle) if needle else -1
     if idx < 0:
         return None
-    start = max(0, idx - WINDOW)
-    end = min(len(text), idx + len(needle) + WINDOW)
+    last = idx + len(needle) - 1
+    if positions is None:
+        start_at, end_at = idx, idx + len(needle)
+    elif last < len(positions):
+        start_at, end_at = positions[idx], positions[last] + 1
+    else:                                   # empty needle: cannot map back
+        start_at, end_at = 0, 0
+    start = max(0, start_at - WINDOW)
+    end = min(len(text), end_at + WINDOW)
     out = dict(result)
     out["score"] = round(float(score), 4)
     out["similarity"] = out["score"]
-    out["match"] = {"start": idx, "end": idx + len(needle),
+    out["match"] = {"start": start_at, "end": end_at,
                     "snippet": text[start:end],
-                    "count": low.count(needle)}
+                    "count": folded.count(needle)}
     return out
 
 
@@ -152,9 +181,18 @@ def grep(query, view="student", limit=20, source=None, lang=None, book=None,
     rows, ver = _rows(view=view, source=source, lang=lang, book=book,
                       document_id=document_id, section=section,
                       contains=query)
+    if not rows and not textutil.CJK.search(query):
+        # The SQL prefilter compares raw characters, so a query without macrons
+        # (`cano`) never matches a stored `canō`. Fall back to a folded scan of
+        # the filtered rows: exact-substring grep has to be deterministic.
+        candidates, ver = _rows(view=view, source=source, lang=lang, book=book,
+                                document_id=document_id, section=section)
+        needle = _fold_with_offsets(query)[0]
+        rows = [r for r in candidates
+                if needle and needle in _fold_with_offsets(r["text"] or "")[0]]
     # SQLite lower() is ASCII-only; for accented Greek/Latin uppercase queries
     # fall back to a small in-memory scan (v2 catalogues are small by design).
-    if not rows and ver == "v2" and not query.isascii():
+    elif not rows and ver == "v2" and not query.isascii():
         rows, ver = _rows(view=view, source=source, lang=lang, book=book,
                           document_id=document_id, section=section)
     results = []

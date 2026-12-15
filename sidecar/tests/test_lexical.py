@@ -106,6 +106,13 @@ class TestGrep(_Base):
     def test_missing_substring(self):
         self.assertEqual(lexical.grep("不存在的字符串")["results"], [])
 
+    def test_greek_grep_without_accents(self):
+        """The SQL prefilter compares raw characters; the folded scan still finds μῆνιν."""
+        out = lexical.grep("μηνιν")
+        self.assertEqual(len(out["results"]), 1)
+        self.assertEqual(out["results"][0]["document_id"],
+                         "urn:cts:greekLit:tlg0012.tlg001.perseus-grc1")
+
 
 class TestLemma(_Base):
     def test_greek_inflection_matches(self):
@@ -168,6 +175,8 @@ class TestGrepV1(unittest.TestCase):
                     " lang TEXT, page INTEGER, text TEXT, visibility TEXT)")
         con.execute("INSERT INTO chunks VALUES (1,'library','b.pdf','latin',10,"
                     "'Arma virumque cano, Troiae qui primus ab oris','tutor')")
+        con.execute("INSERT INTO chunks VALUES (2,'library','b.pdf','latin',12,"
+                    "'fātō profugus','tutor')")
         con.commit()
         con.close()
         self.old = (config.DB, config.SCHEMA)
@@ -184,6 +193,16 @@ class TestGrepV1(unittest.TestCase):
         self.assertEqual(hit["page"], 10)
         self.assertEqual(hit["document_id"], "library:b.pdf")
         self.assertIn("virumque", hit["text"])
+
+    def test_grep_folds_diacritics(self):
+        out = lexical.grep("fato")
+        self.assertEqual([h["chunk_id"] for h in out["results"]], [2])
+        hit = out["results"][0]
+        start, end = hit["match"]["start"], hit["match"]["end"]
+        self.assertEqual(hit["text"][start:end], "fātō")
+        self.assertEqual(hit["match"]["count"], 1)
+        # the macronised query matches the same row through the raw SQL path
+        self.assertEqual({h["chunk_id"] for h in lexical.grep("fātō")["results"]}, {2})
 
 
 if __name__ == "__main__":

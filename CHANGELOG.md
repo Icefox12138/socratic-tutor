@@ -23,6 +23,22 @@ dates, not commit dates.
 
 ## sidecar
 
+### 0.3.6 — unreleased
+- **`/v1/verify` works on a v1 (scanned-PDF) index when addressed by
+  `document_id`.** The v2 document path queried `locator_json`, which a v1
+  `chunks` table does not have, so `cite_verify` answered 503
+  (`no such column: locator_json`) for a library book (dogfood round 2, D8
+  P0-1). On a v1 database the id is now read as its `source:book` pair: with
+  `page` that page is checked, without one the whole book is. 9 new tests.
+- **Verification and `grep` fold diacritics.** `Arma virumque cano` now
+  verifies against a stored `canō` (it used to require the macron; D8 P0-2);
+  Greek breathings fold too. `grep` maps `match.start/end` back to the original
+  text (so the snippet shows `fātō`) and falls back to a folded scan of the
+  filtered rows when the raw-character SQL prefilter finds nothing. A query
+  that already matches raw text does not scan folded variants — a documented
+  limitation that a mixed macronised/unmacronised library can hit. 4 new tests.
+- 440 tests.
+
 ### 0.3.5 — 2026-12-14
 - **A correct answer is no longer graded wrong for its diacritics.** The rule
   evaluator only lowercased and stripped whitespace, so a learner answering
