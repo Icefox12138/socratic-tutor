@@ -25,8 +25,18 @@ dates, not commit dates.
   injecting; the tutor passed the old `session_id` explicitly to
   `socratic_state`/`socratic_step(stop)` and finished the round (P0-4 recovery
   verified). The course-block gap after a seed stays as a follow-up.
-- `scripts/dogfood.ps1` now also requires `ui-cua`/`cua-runtime` disabled in
-  local-link mode; `-Registry` gets those checks when the 0.1.1 pin lands.
+- `scripts/dogfood.ps1` now requires `ui-cua`/`cua-runtime` disabled in both
+  local-link and `-Registry` mode (the 0.1.1 pin landed in `bfca6b2`).
+- **Released 2026-12-17**: PyPI `socratic-sidecar` **0.3.7**; npm
+  `dsh-socratic-persona` **0.1.4**, `dsh-socratic-curriculum` **0.1.5**,
+  `dsh-socratic-preset` **0.1.1** (OIDC + provenance; registry versions and
+  attestations verified; PyPI install smoke `socratic-sidecar 0.3.7`). Tags
+  `sidecar-v0.3.7`, `dsh-socratic-persona-v0.1.4`,
+  `dsh-socratic-curriculum-v0.1.5`, `dsh-socratic-preset-v0.1.1` point at
+  release-prep commit `bfca6b2`. The tag pushes did not create Actions runs
+  again; published through the documented `workflow_dispatch` recovery path
+  (runs 50037212115 / 50037220968 / 50037234985 / 50037250482 all success).
+  `market/index.json` lists the new versions and `-Registry` pins them.
 
 ### 2026-12-15
 - `scripts/dogfood.ps1 -Action setup` now installs the local

@@ -163,12 +163,22 @@
       "name": "dsh-socratic-persona",
       "title": "Socratic Tutor — teaching layer",
       "description": {
-        "en": "The teaching half: a 16-rule charter in the system prompt (no answer before L4, one question per turn, every factual claim needs a locator, new words get their meaning before morphology, tool boundary: no reading sidecar source or editing state.db), a per-step state summary from the sidecar, and a stream rewrite that withholds answer leaks. All of it applies to every session in the profile, so install it only where you want teaching — the tools keep working without it.",
-        "zh": "教学层：系统提示里的 16 条章程（L4 前不给答案、每次只问一个问题、事实断言必须带 locator、生词先给词义再讲形态/句法、工具边界：不读 sidecar 源码/不改 state.db/复习卡走 cards_due/card_review）、来自 sidecar 的每步状态摘要、以及扣留答案泄漏的流式改写。三者都对该 profile 的所有会话生效，所以只在需要教学时安装；不装它工具照常可用。"
+        "en": "The teaching half: a 16-rule charter in the system prompt (no answer before L4, one question per turn with hint examples/rewrites clearly not tasks, every factual claim needs a locator, new words get their meaning before morphology in chunks of 1–2 lines / 3–6 words, no commas inside one rubric point, tool boundary: no reading sidecar source or editing state.db), a per-step state summary from the sidecar, and a stream rewrite that withholds answer leaks. All of it applies to every session in the profile, so install it only where you want teaching — the tools keep working without it.",
+        "zh": "教学层：系统提示里的 16 条章程（L4 前不给答案、每次只问一个问题且提示里的示例/改写要标明不是题目、事实断言必须带 locator、生词先给词义再讲形态/句法并按每块 1–2 行或 3–6 个生词分块推进、单个 rubric 评分点内不用逗号、工具边界：不读 sidecar 源码/不改 state.db/复习卡走 cards_due/card_review）、来自 sidecar 的每步状态摘要、以及扣留答案泄漏的流式改写。三者都对该 profile 的所有会话生效，所以只在需要教学时安装；不装它工具照常可用。"
       },
       "homepage": "https://github.com/Icefox12138/socratic-tutor/tree/main/plugin-socratic-persona",
       "author": "Icefox12138",
       "versions": [
+        {
+          "version": "0.1.4",
+          "source": {
+            "type": "npm"
+          },
+          "engines": {
+            "dsh": ">=0.2.1-rc.2 <0.3.0-0 || >=0.2.2-rc.2 <0.3.0-0 || >=0.3.0-rc.1 <0.4.0-0"
+          },
+          "publishTimestamp": 1797505370
+        },
         {
           "version": "0.1.3",
           "source": {
@@ -216,12 +226,22 @@
       "name": "dsh-socratic-curriculum",
       "title": "Socratic Tutor — curriculum",
       "description": {
-        "en": "Course layer: list/read the sidecar's curriculum packs and bind a lesson to the teaching state machine (LEARN preview, REVIEW opening), with the active lesson block — including an optional per-word glossary (`glosses`) — injected at the first step of every turn. Separate bundle — install it only where you follow a course. Needs a sidecar with SOCRATIC_CURRICULUM packs (docs/CURRICULUM-SCHEMA.md).",
-        "zh": "课程层：列出/读取 sidecar 的课程包，并把一课绑定到教学状态机（LEARN 预习、REVIEW 复习开场），每轮第一步自动注入当前课（含可选的逐词中文释义 `glosses`）。独立 bundle——只在跟随课程时安装。需含 SOCRATIC_CURRICULUM 课程包的 sidecar（见 docs/CURRICULUM-SCHEMA.md）。"
+        "en": "Course layer: list/read the sidecar's curriculum packs and bind a lesson to the teaching state machine (LEARN preview, REVIEW opening), with the active lesson block — including an optional per-word glossary (`glosses`, marked as a reference and paced in chunks of 1–2 lines / 3–6 words) — injected at the first step of every turn. Separate bundle — install it only where you follow a course. Needs a sidecar with SOCRATIC_CURRICULUM packs (docs/CURRICULUM-SCHEMA.md).",
+        "zh": "课程层：列出/读取 sidecar 的课程包，并把一课绑定到教学状态机（LEARN 预习、REVIEW 复习开场），每轮第一步自动注入当前课（含可选的逐词中文释义 `glosses`，标明是备查资料并按每块 1–2 行或 3–6 个生词分块推进）。独立 bundle——只在跟随课程时安装。需含 SOCRATIC_CURRICULUM 课程包的 sidecar（见 docs/CURRICULUM-SCHEMA.md）。"
       },
       "homepage": "https://github.com/Icefox12138/socratic-tutor/tree/main/plugin-socratic-curriculum",
       "author": "Icefox12138",
       "versions": [
+        {
+          "version": "0.1.5",
+          "source": {
+            "type": "npm"
+          },
+          "engines": {
+            "dsh": ">=0.2.1-rc.2 <0.3.0-0 || >=0.2.2-rc.2 <0.3.0-0 || >=0.3.0-rc.1 <0.4.0-0"
+          },
+          "publishTimestamp": 1797505313
+        },
         {
           "version": "0.1.4",
           "source": {
@@ -279,12 +299,22 @@
       "name": "dsh-socratic-preset",
       "title": "Socratic Tutor Preset",
       "description": {
-        "en": "Tutor-only agent preset for a teaching profile: inserts the `socratic` preset (persona + compaction only), makes it the default and disables the shipped coding presets, so the tutor gets the teaching tool surface and no file/shell/web tools. Also disables the host-level non-teaching tool rows. Install only in a dedicated teaching profile.",
-        "zh": "教学专用 agent preset：插入只含人格壳与压缩的 `socratic` preset 并设为默认，禁用自带编码 preset，让 tutor 只有教学工具、没有文件/终端/网页工具，并禁用 host 级非教学工具行。只装专用教学 profile。"
+        "en": "Tutor-only agent preset for a teaching profile: inserts the `socratic` preset (persona + compaction only), makes it the default and disables the shipped coding presets, so the tutor gets the teaching tool surface and no file/shell/web tools. Also disables the host-level non-teaching tool rows and Computer Use (`ui-cua`/`cua-runtime`), so `cua_run_code` is not registered. Install only in a dedicated teaching profile.",
+        "zh": "教学专用 agent preset：插入只含人格壳与压缩的 `socratic` preset 并设为默认，禁用自带编码 preset，让 tutor 只有教学工具、没有文件/终端/网页工具，并禁用 host 级非教学工具行与 Computer Use（`ui-cua`/`cua-runtime`，因此不会注册 `cua_run_code`）。只装专用教学 profile。"
       },
       "homepage": "https://github.com/Icefox12138/socratic-tutor/tree/main/plugin-socratic-preset",
       "author": "Icefox12138",
       "versions": [
+        {
+          "version": "0.1.1",
+          "source": {
+            "type": "npm"
+          },
+          "engines": {
+            "dsh": ">=0.2.1-rc.2 <0.3.0-0 || >=0.2.2-rc.2 <0.3.0-0 || >=0.3.0-rc.1 <0.4.0-0"
+          },
+          "publishTimestamp": 1797505308
+        },
         {
           "version": "0.1.0",
           "source": {
