@@ -39,6 +39,20 @@ class TestRubric(unittest.TestCase):
         self.assertEqual(len(warns), 1)
         self.assertIn("收窄", warns[0])
 
+    def test_a_comma_inside_one_point_is_reported(self):
+        """D10: round 4 got three scope warnings from commas inside one point."""
+        warns = rubric.warnings(
+            "fertur 与 coluisse 合起来应该怎样理解？",
+            "fertur 加完成不定式表传闻，即“据说朱诺曾珍爱（迦太基）”")
+        self.assertEqual(len(warns), 1)
+        self.assertIn("收窄", warns[0])
+        self.assertIn("分隔符", warns[0])
+        self.assertIn("逗号", warns[0])
+        # The same point without the comma is one graded unit: quiet.
+        self.assertEqual(rubric.warnings(
+            "fertur 与 coluisse 合起来应该怎样理解？",
+            "fertur 加完成不定式表传闻（即“据说朱诺曾珍爱迦太基”）"), [])
+
     def test_a_matched_rubric_is_quiet(self):
         self.assertEqual(rubric.warnings("是什么格？与哪个词搭配？",
                                          "夺格；与 profugus 搭配"), [])

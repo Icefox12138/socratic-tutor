@@ -12,7 +12,13 @@
 #     because those tools were in the default coding preset.
 #   * makes `socratic` the default preset for new sessions;
 #   * disables the shipped coding presets so a new session cannot get those
-#     tools back by picking `standard` (etc.).
+#     tools back by picking `standard` (etc.);
+#   * disables the two host-level Computer Use rows: @deepseek-ai/dsh-cua
+#     registers cua_run_code (persistent desktop-control program) for every
+#     preset that is not its configured agentPreset (ptc). Dogfood round 4
+#     still showed cua_run_code in the socratic session's tool list; both the
+#     UI row (ui-cua, provides cuaEnabled) and the runtime group (cua-runtime,
+#     registers the tool) are disabled here.
 #
 # Install this bundle ONLY in a profile dedicated to teaching. It is
 # deliberately separate from the tools/persona/curriculum bundles so those can
@@ -74,4 +80,14 @@
 - id: tool-agent-team
   disabled: true
 - id: workspace-dependencies
+  disabled: true
+
+# Host-level Computer Use (web template cua.patch.yml). Not a teaching tool:
+# DSH's CUA provider gives cua_run_code to any preset other than `ptc`; the
+# socratic preset is not ptc, so round 4's new session was still offered a
+# persistent desktop-control program tool. Disable the UI row (it reflects
+# `cuaEnabled`) and the runtime group that mounts the Windows provider.
+- id: ui-cua
+  disabled: true
+- id: cua-runtime
   disabled: true

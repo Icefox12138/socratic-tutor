@@ -36,9 +36,20 @@ test("the preset is declared, defaulted, and the coding presets are disabled", (
 });
 
 test("host-level non-teaching tool rows are disabled too", () => {
-  for (const id of ["tool-agent-team", "workspace-dependencies"]) {
+  for (const id of ["tool-agent-team", "workspace-dependencies", "ui-cua", "cua-runtime"]) {
     assert.match(patch, new RegExp("- id: " + id + "\\n {2}disabled: true"),
       "host tool row not disabled: " + id);
+  }
+});
+
+test("Computer Use is disabled so cua_run_code is not registered for the socratic preset", () => {
+  // DSH CUA registers cua_run_code for every agent whose preset is not `ptc`
+  // (dsh-cua README). Round 4's socratic session still had it in the tool list.
+  assert.match(patch, /^- id: ui-cua\n {2}disabled: true$/m);
+  assert.match(patch, /^- id: cua-runtime\n {2}disabled: true$/m);
+  const inserted = patch.slice(patch.indexOf("- insert:"), patch.indexOf("- id: agent-preset-registry"));
+  for (const name of ["dsh-cua", "cua_run_code", "dsh-computer-use"]) {
+    assert.ok(!inserted.includes(name), "Computer Use leaked into the preset: " + name);
   }
 });
 

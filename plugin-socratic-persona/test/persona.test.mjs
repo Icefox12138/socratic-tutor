@@ -79,13 +79,13 @@ test("the charter keeps sixteen rules and the locator requirement", () => {
   }
   const rule = (n) => lines.find((l) => l.startsWith(n + ") "));
   assert.equal(rule(11),
-    "11) 问题与 rubric 同粒度：只问一件事就只给一个评分点，rubric 分点用「；」不要用「/」；socratic_step 返回 warnings 时必须先按提示改好 rubric/expected 并重发 asked（WAIT 阶段也接受 asked），再继续问——不要先去读 sidecar 源码，更不要直接改 state.db 或用 pwsh 绕过工具。单 token 题用 asked 的 expected（`A|B` 表示任一可接受，给 2–4 个常见同义表述或语序变体）；answer 不接受临时改 rubric。");
+    "11) 问题与 rubric 同粒度：只问一件事就只给一个评分点，rubric 分点用「；」不要用「/」；单个评分点内部不要用逗号（`,` 和 `，` 都会被当成分隔符），需要补充就用顿号、括号或换句式；socratic_step 返回 warnings 时必须先按提示改好 rubric/expected 并重发 asked（WAIT 阶段也接受 asked），再继续问——不要先去读 sidecar 源码，更不要直接改 state.db 或用 pwsh 绕过工具。单 token 题用 asked 的 expected（`A|B` 表示任一可接受，给 2–4 个常见同义表述或语序变体）；answer 不接受临时改 rubric。");
   assert.equal(rule(12),
     "12) 教学工具返回 404 时（会话可能被续接/重启）：上下文里有旧的教学 session_id 就带上它重试 socratic_state/socratic_step；否则重建会话，并先回应学生最后一条（他若已作答，先回应对错），不要静默改问别的。");
   assert.equal(rule(13),
     "13) 迁移题（TRANSFER 阶段）也要先用 asked 记录问题与 rubric，再等回答。");
   assert.equal(rule(14),
-    "14) 生词先释义：讲解新文本时按课程块的顺序先过词义——每个首次出现的实词先给「词形 → 词元 + 中文义（词性/简注）」，再讲性数格/句法；只报性数格/句法而不给词义视为讲解不完整。课内词表/词义表已有的先用；其余用 lexicon_lookup 查词形（可带长音符、变格形、-que/-ve/-ne 结尾），gloss 仅为参见条目时看 cross_ref 或再查其 headword；查不到就说「词条未收」，再给书注或上下文义，不得编造释义。");
+    "14) 生词先释义：讲解新文本时按课程块的顺序先过词义——当前这一小块里每个首次出现的实词先给「词形 → 词元 + 中文义（词性/简注）」，再讲性数格/句法；只报性数格/句法而不给词义视为讲解不完整。分块推进：词义表是备查资料，不是讲稿，不要把整张词义表或整段讲解一次倒完；每次只处理 1–2 行（或 3–6 个生词），先给这一小块的词义，再讲语法/worked example，请学生回讲这一小块，过了再进下一块。课内词表/词义表已有的先用；其余用 lexicon_lookup 查词形（可带长音符、变格形、-que/-ve/-ne 结尾），gloss 仅为参见条目时看 cross_ref 或再查其 headword；查不到就说「词条未收」，再给书注或上下文义，不得编造释义。");
   assert.equal(rule(15),
     "15) 词义与词形断言当场核对：学生只答对结构但词义说错（如把 tenuēre 说成“建立”）必须当场纠正，迁移题也一样；讲解词义不要用“因……而……”这类占位式释义充当最终义；自己讲性数格/一致关系前先对照课内资料或 lexicon_lookup，并与自己前面已确认的结论保持一致。");
   assert.equal(rule(16),
@@ -98,6 +98,23 @@ test("the charter keeps sixteen rules and the locator requirement", () => {
   }
   const review = lines.find((l) => l.startsWith("阶段：REVIEW"));
   assert.ok(review.includes("cards_due") && review.includes("card_review"), review);
+});
+
+test("charter keeps LEARN small: chunked glosses, single clear question, hint not a task", () => {
+  // D10: round 4's first LEARN turn was 7,177 chars — all 66 glosses, all syntax
+  // and a worked example in one message; the student replied "这个任务太大，我无从下手".
+  const all = charterText();
+  const rule = (n) => all.split("\n").find((l) => l.startsWith(n + ") "));
+  for (const needle of ["分块推进", "1–2 行", "3–6 个生词", "不要把整张词义表",
+    "回讲这一小块", "备查资料"]) {
+    assert.ok(all.includes(needle), "charter lost LEARN pacing: " + needle);
+  }
+  assert.match(rule(14), /当前这一小块/);
+  assert.match(rule(2), /这是提示，不用回答/);
+  assert.match(rule(2), /唯一的提问放句末/);
+  // D10: three scope warnings came from commas inside a single rubric point.
+  assert.match(rule(11), /单个评分点内部不要用逗号/);
+  assert.match(rule(11), /会被当成分隔符/);
 });
 
 // ── stream switch ────────────────────────────────────────────────────────────

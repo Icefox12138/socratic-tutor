@@ -1,6 +1,6 @@
 {
   "name": "dsh-socratic-preset",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": false,
   "description": "Tutor-only agent preset for dsh-socratic: default 'socratic' preset with no coding tools (no read/grep/pwsh), installed only in teaching profiles",
   "keywords": [

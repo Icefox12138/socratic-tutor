@@ -1,6 +1,6 @@
 {
   "name": "dsh-socratic-persona",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "private": false,
   "description": "Teaching layer for dsh-socratic: charter, per-step state summary, and stream rewriting that enforces citations, no answer leaks, and one question at a time",
   "keywords": [

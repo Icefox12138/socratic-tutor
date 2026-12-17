@@ -7,6 +7,27 @@ dates, not commit dates.
 
 ## Repository
 
+### 2026-12-17
+- **Dogfood round 4 (D10; `review/D10-DOGFOOD-ROUND4.md`).** First run under
+  the tutor-only `socratic` preset (DSH 0.3.0-rc.3, session
+  `session-e51954f7…`, 32 turns / 107 tool calls). No `read`/`grep`/`pwsh`, no
+  source or `state.db` access; `cards_due`/`card_review`, `lexicon_lookup`,
+  `socratic_critic` and warned-`asked` recovery all worked. Issues fixed here:
+  host Computer Use's `cua_run_code` was still offered (preset 0.1.1); the
+  first LEARN message was 7,177 chars — the full 66-entry glossary + all syntax
+  + a worked example — and the student replied "这个任务太大，我无从下手"
+  (persona 0.1.4 / curriculum 0.1.5); a rewrite hint read as a question
+  (persona rule 2); three rubric scope warnings came from commas inside one
+  rubric point (persona rule 11 + sidecar 0.3.7 warning text).
+- The same session was seeded/continued at 18:42:34 (`isSeeded: true`; new DSH
+  id `session-e51954f7…`, teaching state old id `session-ce511f3f…`): the
+  persona pre-step reported state missing and the curriculum block stopped
+  injecting; the tutor passed the old `session_id` explicitly to
+  `socratic_state`/`socratic_step(stop)` and finished the round (P0-4 recovery
+  verified). The course-block gap after a seed stays as a follow-up.
+- `scripts/dogfood.ps1` now also requires `ui-cua`/`cua-runtime` disabled in
+  local-link mode; `-Registry` gets those checks when the 0.1.1 pin lands.
+
 ### 2026-12-15
 - `scripts/dogfood.ps1 -Action setup` now installs the local
   `dsh-socratic-preset` bundle alongside the three socratic bundles and verifies
@@ -34,6 +55,15 @@ dates, not commit dates.
   dsh-socratic 0.3.1; Dockerfile + compose for the sidecar.
 
 ## sidecar
+
+### 0.3.7 — unreleased
+- **The rubric scope warning names its separators (D10).** Round 4 produced
+  three "1 个要求 / 2 个评分点" warnings, all from a comma inside a single rubric
+  point (`fertur 加完成不定式表传闻，即…`, `关系从句表目的（相对目的从句），故…`).
+  The warning now lists the separator set (`, ， ; ； |`) and says not to use a
+  comma inside one point (use 顿号/括号/换句式). The WAIT re-ask path itself
+  worked: three warnings, three in-place `asked` corrections, no attempt
+  consumed, no source/`state.db` access. 1 new test. 476 tests.
 
 ### 0.3.6 — 2026-12-15
 - **`/v1/verify` works on a v1 (scanned-PDF) index when addressed by
@@ -484,6 +514,23 @@ dates, not commit dates.
 
 ## dsh-socratic-persona
 
+### 0.1.4 — unreleased
+- **LEARN is chunked (D10).** Round 4's first LEARN message was 7,177 chars:
+  the full 66-entry glossary, all three syntax strands, a worked example and a
+  retell question on lines 12–14; the student answered "这个任务太大，我无从
+  下手". Rule 14 and the LEARN stage line now say the glossary is a reference,
+  not a script: 1–2 lines (or 3–6 new words) at a time — meanings → grammar /
+  worked example → retell that small chunk → next chunk; never dump the whole
+  table/passage; the retell asks one small step.
+- **A hint is not a task (D10).** Rule 2: examples, rewrites and analogies
+  inside a hint are not questions — write "这是提示，不用回答"; don't pair a
+  rewrite/operation task with another question; put the single question at the
+  end. (Round 4: the student answered the `ut` rewrite hint twice, "原来这句
+  话不是题目".)
+- **Rubric commas (D10).** Rule 11 now warns that `,` and `，` are rubric
+  separators: a single point must not contain commas (use 顿号/括号/换句式).
+  Three round-4 scope warnings were caused this way. 1 new test (20).
+
 ### 0.1.3 — 2026-12-15
 - **Word meanings before morphology (D9).** Rule 14: in a new text, give each
   new content word's meaning (word form → lemma + Chinese gloss) before
@@ -547,6 +594,13 @@ dates, not commit dates.
 
 ## dsh-socratic-curriculum
 
+### 0.1.5 — unreleased
+- **The lesson block tells the tutor to pace the glossary (D10).** The
+  `词义表` line now says "这是备查资料，按当前小块取用，不要一次全部列出", and
+  the LEARN order says 1–2 lines / 3–6 new words per chunk, retell each chunk
+  before moving on, and never dump the whole table or passage. The
+  `test/curriculum.test.mjs` assertions cover the pacing text (12 tests).
+
 ### 0.1.4 — 2026-12-15
 - **Passage glossary `glosses` (D9).** Lesson packs may carry
   `glosses: [{headword, gloss}]` — short authored Chinese meanings for every
@@ -595,6 +649,15 @@ dates, not commit dates.
 - npm: https://www.npmjs.com/package/dsh-socratic-curriculum (0.1.0, OIDC + provenance).
 
 ## dsh-socratic-preset
+
+### 0.1.1 — unreleased
+- **Computer Use removed from the tutor preset (D10).** DSH's CUA provider
+  registers `cua_run_code` for every preset other than its configured
+  `agentPreset` (`ptc`); round 4's socratic session therefore offered
+  `cua_run_code` (20 tools: 16 socratic + 3 curriculum + it) even though the
+  coding presets were disabled. The bundle now also disables `ui-cua` and
+  `cua-runtime`, so the tool is not registered; the tutor never called it.
+  1 new test (6); `scripts/dogfood.ps1` checks both rows in local-link mode.
 
 ### 0.1.0 — 2026-12-15
 - **Tutor-only agent preset (D9 follow-up).** A configuration-only bundle for a

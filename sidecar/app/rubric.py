@@ -57,6 +57,7 @@ def warnings(question, rubric):
     needed = len(points(rubric))
     allowed = asks(question)
     if needed > allowed:
-        out.append("问题只有 %d 个要求，rubric 却有 %d 个评分点：请把 rubric 收窄到本题要的"
-                   "那几项，或把问题改成多项" % (allowed, needed))
+        out.append("问题只有 %d 个要求，rubric 却有 %d 个评分点（, ， ; ； | 都是分隔符）："
+                   "请把 rubric 收窄到本题要的那几项，或把问题改成多项；"
+                   "单个评分点内不要用逗号，改用顿号、括号或换句式" % (allowed, needed))
     return out

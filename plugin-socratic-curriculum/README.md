@@ -12,7 +12,7 @@ This bundle is the thin host adapter that lets an agent see and follow them.
 | `curriculum_list` tool | The lesson catalogue (`line / unit / lesson` order). |
 | `curriculum_lesson` tool | One lesson: passage page range, vocabulary (resolved against `lexicon.db`), optional passage-wide `glosses` (authored word meanings), grammar refs, background, worked example, questions, review-card seeds. |
 | `curriculum_start` tool | Binds a lesson to this session: `POST /v1/state/init` with `lesson=<id>, learn=true` (preview phase) or `review=true` (review-first opening). The engine imports the pack's `review_cards` into the FSRS queue and the tool passes its report through as `cards: {added, skipped}` (sidecar ≥ 0.3.2). |
-| `agent/pre-step` hook | At the **first step of each turn**, injects the active lesson block (incl. the `词义表` from `glosses` and the `LEARN 顺序` line) — so the model teaches the lesson, gives word meanings before morphology, and uses `lexicon_lookup` for words outside the glossary, instead of teaching the whole library. |
+| `agent/pre-step` hook | At the **first step of each turn**, injects the active lesson block (incl. the `词义表` from `glosses` and the `LEARN 顺序` line) — so the model teaches the lesson, gives word meanings before morphology, uses `lexicon_lookup` for words outside the glossary, and paces the glossary (it is a reference: 1–2 lines / 3–6 new words per chunk, never the whole table at once; D10), instead of teaching the whole library. |
 
 "Active lesson" means the bundle config `lesson`, or whatever the sidecar state
 already carries (`state.lesson`, set by `curriculum_start`). With neither, the

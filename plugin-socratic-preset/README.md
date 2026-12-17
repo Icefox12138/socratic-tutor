@@ -16,13 +16,19 @@ that changes what a *new session* in a teaching profile is allowed to use.
      `read_image`, `load_workspace_dependencies`);
    - no shell (`pwsh`, `bash`, `job_*`);
    - no web, calendar, goal/plan/todo, skill, subagent/workflow, document,
-     plugin-manager, `ask_user_question`, `present` or Cordis tools.
+     plugin-manager, `ask_user_question`, `present` or Cordis tools;
+   - no **Computer Use**: the web template's `ui-cua` and `cua-runtime` rows
+     are disabled. DSH's CUA provider registers `cua_run_code` for every preset
+     other than its configured `agentPreset` (`ptc`); round 4's socratic
+     session still offered `cua_run_code`, a persistent desktop-control program
+     tool. Disabling both rows removes it.
 2. **Makes `socratic` the default preset** (`agent-preset-registry.default`).
 3. **Disables the shipped coding presets** (`standard`, `chat`, `ptc`,
    `minimal`, `cordis`) so a new session cannot get the coding tools back by
-   picking one of them. It also disables the two host-level rows the web
-   template leaves enabled: `tool-agent-team` (`list_agents`/`send_message`/
-   `team_task_*`) and `workspace-dependencies` (`load_workspace_dependencies`).
+   picking one of them. It also disables the host-level rows the web template
+   leaves enabled: `tool-agent-team` (`list_agents`/`send_message`/
+   `team_task_*`), `workspace-dependencies` (`load_workspace_dependencies`),
+   plus Computer Use's `ui-cua` / `cua-runtime` rows.
    The comment-command surface (`skill`, `office`, `present`, `document`,
    `ask_user_question`, `todo`, `web`, `cordis`, plugin-manager) is not mounted
    by the preset at all.
@@ -44,8 +50,7 @@ dsh plugin --profile tutor add "link:/path/to/socratic-tutor/plugin-socratic-pre
 ```
 
 With `scripts/dogfood.ps1 -Action setup`, the bundle is installed automatically
-(local-link mode; `-Registry` keeps the three published bundles until this one
-is published).
+in both local-link and `-Registry` mode.
 
 ## Verify
 
@@ -55,9 +60,11 @@ dsh --profile tutor --dump-config | Select-String 'preset-socratic|default: socr
 
 Expect `preset-socratic` inserted, `agent-preset-registry` with
 `default: socratic`, and the `preset-standard`/`-chat`/`-ptc`/`-minimal`/
-`-cordis` rows disabled. Then start a **new** session (existing sessions keep
+`-cordis` rows disabled along with `tool-agent-team`, `workspace-dependencies`,
+`ui-cua` and `cua-runtime`. Then start a **new** session (existing sessions keep
 the preset they started with) and confirm the tool list contains only the
-socratic tools plus `cards_due`/`card_review` and no `read`/`grep`/`pwsh`.
+socratic tools plus the curriculum tools and `cards_due`/`card_review` — no
+`read`/`grep`/`pwsh`, no web tools, and no `cua_run_code`.
 
 ## Requirements
 
@@ -78,6 +85,13 @@ socratic tools plus `cards_due`/`card_review` and no `read`/`grep`/`pwsh`.
   delete/recreate the old one) to pick up the tutor preset.
 - It removes the coding tools rather than sandboxing them: a reviewer profile
   that needs `read`/`grep` should not install this bundle.
+- It disables Computer Use for the whole profile (the UI and its runtime), not
+  only the `cua_run_code` tool; do not install it in a profile that needs CUA.
+- Round 4 also showed that a seeded/continued session gets a new DSH session id
+  while the teaching state keeps the old id: the persona summary then says the
+  session is missing and the curriculum block is not injected. The tutor
+  recovered by passing the old `session_id` explicitly; see D10 for the
+  remaining alias item.
 - It does not add tools; install `dsh-socratic`, `dsh-socratic-persona` and
   `dsh-socratic-curriculum` for the teaching surface.
 
@@ -87,4 +101,6 @@ socratic tools plus `cards_due`/`card_review` and no `read`/`grep`/`pwsh`.
 preset，把它设为默认，并禁用自带的编码 preset（standard/chat/ptc/minimal/cordis）。
 三个 socratic 教学 bundle 是 Host 级插件，工具照常可用；去掉的是默认编码 preset 给的
 文件/终端/网页/子代理等工具，防止导师再读 sidecar 源码、改 `state.db` 或用 pwsh 调
-HTTP。**只装在专门的教学 profile**；已有会话保留旧 preset，需开新会话。
+HTTP。0.1.1 起还禁用 host 级 Computer Use（`ui-cua` / `cua-runtime`）：DSH 的 CUA
+provider 会给非 `ptc` preset 注册 `cua_run_code`，第四轮会话的工具表里仍有它。
+**只装在专门的教学 profile**；已有会话保留旧 preset，需开新会话。

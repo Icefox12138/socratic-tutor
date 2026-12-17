@@ -156,6 +156,12 @@ test("lessonText reads vocabulary, glosses and grammar before the running transl
   assert.ok(questions > background, "practice questions stay last");
   assert.ok(text.includes("LEARN 顺序"), "the teaching order must be spelled out");
   assert.ok(text.includes("cano=歌唱"), "glosses must be rendered as word=meaning");
+  // D10: round 4's tutor turned the whole 66-entry table into one 7,177-char
+  // LEARN message; the block must say the table is a reference and pace it.
+  assert.ok(text.includes("这是备查资料，按当前小块取用，不要一次全部列出"), "glosses must be marked as a reference, not a script");
+  assert.ok(text.includes("1–2 行或 3–6 个生词"), "LEARN must be chunked");
+  assert.ok(text.includes("不要把整张词义表或整段一次性倒完"), "no whole-glossary dump");
+  assert.ok(text.includes("过了再进下一块"), "one chunk at a time");
 });
 
 test("lessonText without glosses still requires meaning first and lexicon_lookup", () => {
