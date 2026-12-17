@@ -141,11 +141,11 @@ function Test-RowDisabled([string]$Dump, [string]$RowId) {
 
 function Get-BundleSpecs {
   if ($Registry) {
-  # Published releases (2026-12-15). dsh-socratic-preset 0.1.0 is the first
-  # OIDC release after its one-time npm bootstrap; the 0.0.1/0.0.0-stage
-  # placeholders are not used here.
-  return @('dsh-socratic@0.5.6', 'dsh-socratic-persona@0.1.3',
-           'dsh-socratic-curriculum@0.1.4', 'dsh-socratic-preset@0.1.0')
+  # Published releases (2026-12-17). dsh-socratic-preset 0.1.1 is the D10 fix
+  # that also disables ui-cua/cua-runtime; the 0.0.1/0.0.0-stage placeholders
+  # are not used here.
+  return @('dsh-socratic@0.5.6', 'dsh-socratic-persona@0.1.4',
+           'dsh-socratic-curriculum@0.1.5', 'dsh-socratic-preset@0.1.1')
   }
   $root = $Repo.Replace('\', '/')
   return @(
@@ -207,18 +207,14 @@ function Invoke-Setup {
     }
   }
   # D10: host-level Computer Use registers cua_run_code for non-ptc presets.
-  # The local preset 0.1.1 disables ui-cua/cua-runtime; the published 0.1.0
-  # pin in -Registry mode gets these checks when the next release is pinned.
-  if (-not $Registry) {
-    foreach ($row in @('ui-cua', 'cua-runtime')) {
-      if (-not (Test-RowDisabled $dump $row)) {
-        throw "Computer Use row '$row' is still enabled; cua_run_code would be offered to the tutor"
-      }
+  # preset 0.1.1 disables ui-cua/cua-runtime; both local-link and -Registry
+  # (0.1.1 pinned) must show the rows disabled.
+  foreach ($row in @('ui-cua', 'cua-runtime')) {
+    if (-not (Test-RowDisabled $dump $row)) {
+      throw "Computer Use row '$row' is still enabled; cua_run_code would be offered to the tutor"
     }
-    Write-Host "   OK: tutor preset 'socratic' is the default; coding presets, non-teaching host tools and Computer Use disabled (no read/grep/pwsh/cua_run_code)." -ForegroundColor Green
-  } else {
-    Write-Host "   OK: tutor preset 'socratic' is the default; coding presets and non-teaching host tools disabled (no read/grep/pwsh)." -ForegroundColor Green
   }
+  Write-Host "   OK: tutor preset 'socratic' is the default; coding presets, non-teaching host tools and Computer Use disabled (no read/grep/pwsh/cua_run_code)." -ForegroundColor Green
   Write-Host "   OK: profile '$Profile' composes with the full teaching stack." -ForegroundColor Green
   Write-Info "next: scripts\dogfood.ps1 -Action sidecar   (in one terminal)"
   Write-Info "      scripts\dogfood.ps1 -Action start     (in another terminal)"

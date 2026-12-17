@@ -56,7 +56,7 @@ dates, not commit dates.
 
 ## sidecar
 
-### 0.3.7 — unreleased
+### 0.3.7 — 2026-12-17
 - **The rubric scope warning names its separators (D10).** Round 4 produced
   three "1 个要求 / 2 个评分点" warnings, all from a comma inside a single rubric
   point (`fertur 加完成不定式表传闻，即…`, `关系从句表目的（相对目的从句），故…`).
@@ -514,7 +514,7 @@ dates, not commit dates.
 
 ## dsh-socratic-persona
 
-### 0.1.4 — unreleased
+### 0.1.4 — 2026-12-17
 - **LEARN is chunked (D10).** Round 4's first LEARN message was 7,177 chars:
   the full 66-entry glossary, all three syntax strands, a worked example and a
   retell question on lines 12–14; the student answered "这个任务太大，我无从
@@ -594,7 +594,7 @@ dates, not commit dates.
 
 ## dsh-socratic-curriculum
 
-### 0.1.5 — unreleased
+### 0.1.5 — 2026-12-17
 - **The lesson block tells the tutor to pace the glossary (D10).** The
   `词义表` line now says "这是备查资料，按当前小块取用，不要一次全部列出", and
   the LEARN order says 1–2 lines / 3–6 new words per chunk, retell each chunk
@@ -650,7 +650,7 @@ dates, not commit dates.
 
 ## dsh-socratic-preset
 
-### 0.1.1 — unreleased
+### 0.1.1 — 2026-12-17
 - **Computer Use removed from the tutor preset (D10).** DSH's CUA provider
   registers `cua_run_code` for every preset other than its configured
   `agentPreset` (`ptc`); round 4's socratic session therefore offered
